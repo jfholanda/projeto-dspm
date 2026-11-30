@@ -173,6 +173,23 @@ class SprintOneUiTest {
     }
 
     @Test
+    fun librarySearchAndExploreModeAreDrivenByViewModel() {
+        launch()
+        click("open-library")
+        compose.onNodeWithTag("my-materials").assertIsSelected()
+        compose.onNodeWithTag("search").performTextInput("redes")
+        compose.onNodeWithTag("empty").performScrollTo().assertIsDisplayed()
+
+        click("explore")
+        compose.onNodeWithTag("explore").assertIsSelected()
+        compose.onNodeWithTag("material-redes").performScrollTo().assertIsDisplayed()
+
+        click("my-materials")
+        compose.onNodeWithTag("my-materials").assertIsSelected()
+        compose.onNodeWithTag("empty").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun unknownMaterialDeepLinkShowsRecovery() {
         launch(link = "revysa://material/inexistente")
         compose.onNodeWithText("Material indisponível").assertIsDisplayed()

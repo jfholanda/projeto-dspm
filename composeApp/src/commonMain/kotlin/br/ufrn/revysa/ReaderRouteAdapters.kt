@@ -1,13 +1,10 @@
 package br.ufrn.revysa
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import br.ufrn.revysa.domain.model.ChapterReference
 import br.ufrn.revysa.presentation.StudyViewModel
+import br.ufrn.revysa.presentation.collectAsPlatformState
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
@@ -16,7 +13,7 @@ internal fun ReaderRoute(
     navigate: (Any) -> Unit,
 ) {
     val viewModel = koinViewModel<StudyViewModel>()
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsPlatformState()
     StudyStateContent(state, viewModel::retry) { snapshot ->
         val material = viewModel.material(route.id)
         val reference = ChapterReference(route.id, route.chapter)
@@ -38,9 +35,8 @@ internal fun ReaderRoute(
 @Composable
 internal fun NotesRoute(route: Notes) {
     val viewModel = koinViewModel<StudyViewModel>()
-    val state by viewModel.state.collectAsState()
-    var note by rememberSaveable { mutableStateOf("") }
-    var attempted by rememberSaveable { mutableStateOf(false) }
+    val state by viewModel.state.collectAsPlatformState()
+    val draft by viewModel.noteDraft.collectAsPlatformState()
     StudyStateContent(state, viewModel::retry) { snapshot ->
         val chapter = viewModel.material(route.id)?.chapters?.getOrNull(route.chapter)
         val reference = ChapterReference(route.id, route.chapter)
@@ -48,19 +44,12 @@ internal fun NotesRoute(route: Notes) {
             NotesUiState(
                 chapter?.title,
                 if (reference in snapshot.highlights) chapter?.keyIdea else null,
-                note,
-                if (attempted && note.isBlank()) "Escreva uma nota antes de salvar." else null,
+                draft.text,
+                draft.error,
                 snapshot.notes.filter { it.materialId == route.id && it.chapter == route.chapter }.map { it.text },
             ),
-            onNote = { note = it },
-            onSave = {
-                attempted = true
-                if (chapter != null && note.isNotBlank()) {
-                    viewModel.saveNote(route.id, route.chapter, note)
-                    note = ""
-                    attempted = false
-                }
-            },
+            onNote = viewModel::onNoteChanged,
+            onSave = { if (chapter != null) viewModel.saveNoteDraft(route.id, route.chapter) },
         )
     }
 }
@@ -71,20 +60,16 @@ internal fun CreateCardRoute(
     onSaved: () -> Unit,
 ) {
     val viewModel = koinViewModel<StudyViewModel>()
-    val state by viewModel.state.collectAsState()
-    var question by rememberSaveable { mutableStateOf("") }
-    var answer by rememberSaveable { mutableStateOf("") }
-    var attempted by rememberSaveable { mutableStateOf(false) }
+    val state by viewModel.state.collectAsPlatformState()
+    val draft by viewModel.cardDraft.collectAsPlatformState()
     StudyStateContent(state, viewModel::retry) {
         val chapter = viewModel.material(route.id)?.chapters?.getOrNull(route.chapter)
-        val errors = cardErrors(question, answer)
         CreateCardScreen(
-            CardFormUiState(chapter?.title, question, answer, if (attempted) errors else null to null),
-            onQuestion = { question = it },
-            onAnswer = { answer = it },
+            CardFormUiState(chapter?.title, draft.question, draft.answer, draft.errors),
+            onQuestion = viewModel::onCardQuestionChanged,
+            onAnswer = viewModel::onCardAnswerChanged,
             onSave = {
-                attempted = true
-                if (viewModel.createCard(route.id, route.chapter, question, answer)) onSaved()
+                if (chapter != null) viewModel.saveCardDraft(route.id, route.chapter, onSaved)
             },
         )
     }

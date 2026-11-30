@@ -1,8 +1,10 @@
-# Planejamento — Sprint 2: estado e arquitetura
+# Etapa arquitetural — Sprint 2 (entrega final)
+
+> Este documento registra a etapa arquitetural planejada antes do ajuste do professor. Ela foi integrada, mas **não representa a conclusão da Sprint 2 oficial**: a Sprint 2 agora é a entrega final e também exige backend real, tratamento de rede, persistência local, Release e comunicação. O plano ativo e a auditoria estão em [planejamento-sprint-2-final.md](planejamento-sprint-2-final.md).
 
 **Período:** 05/10 a 23/10/2026 · **Entrega:** 23/10/2026, 23h59
 
-**Objetivo:** retirar estado e regras de negócio das funções de tela, preparando o Revysa para persistência e rede na Sprint 3.
+**Objetivo da etapa:** retirar parte do estado e das regras de negócio das funções de tela, preparando o Revysa para a integração de dados exigida na entrega final.
 
 ## Retomada em 19/11/2026
 
@@ -56,12 +58,12 @@ O workspace não possui plataformas Android no SDK, então os testes/builds não
 - PR: [#44 — Orienta a Home para a próxima ação de estudo](https://github.com/jfholanda/projeto-dspm/pull/44), substitui o PR fechado #36.
 - Dependências: S2-01 a S2-04 (Issues #21–#24).
 
-## Fora do escopo
+## Limite deste registro
 
-A Sprint 2 não implementa integração real, sincronização ou política offline; isso é Sprint 3. Evitar reescrever a UI inteira: migrar uma fatia vertical por vez e preservar o fluxo útil.
+O repositório de demonstração e a arquitetura em memória foram entregues como uma etapa intermediária. Integração real, rede e persistência deixaram de ser “Sprint 3”: são critérios ainda pendentes da Sprint 2 final. Consulte o [plano atualizado](planejamento-sprint-2-final.md).
 
 ## Riscos
 
 - **Escopo de arquitetura excessivo:** começar pelas telas já demonstradas e extrair somente contratos e casos de uso necessários.
-- **Duplicação entre dados temporários e backend futuro:** definir contratos de domínio antes de implementar o adaptador remoto na Sprint 3.
+- **Duplicação entre dados temporários e backend:** os contratos de domínio já existem; conectá-los ao backend é uma das tarefas pendentes da Sprint 2 final.
 - **Testes frágeis:** testar estado e comportamento do ViewModel com fakes, sem acoplar testes aos detalhes visuais.

@@ -13,6 +13,18 @@ internal data class StudyMaterial(
     val correctAnswerIndex: Int = 0,
 )
 
+internal sealed interface CatalogState {
+    data object Loading : CatalogState
+
+    data object Empty : CatalogState
+
+    data class Success(val materials: List<StudyMaterial>, val isStale: Boolean) : CatalogState
+
+    data class Error(val reason: CatalogError) : CatalogState
+}
+
+internal enum class CatalogError { NO_CONNECTION, INVALID_RESPONSE }
+
 internal data class ChapterReference(val materialId: String, val chapter: Int)
 
 internal data class StudyCard(

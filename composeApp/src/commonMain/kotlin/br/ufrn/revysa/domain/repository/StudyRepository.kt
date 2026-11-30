@@ -1,5 +1,6 @@
 package br.ufrn.revysa.domain.repository
 
+import br.ufrn.revysa.domain.model.CatalogState
 import br.ufrn.revysa.domain.model.ChapterReference
 import br.ufrn.revysa.domain.model.StudyCard
 import br.ufrn.revysa.domain.model.StudyMaterial
@@ -11,28 +12,32 @@ import kotlinx.coroutines.flow.Flow
 internal interface StudyRepository {
     fun observeStudy(): Flow<StudySnapshot>
 
+    fun observeCatalog(): Flow<CatalogState>
+
+    suspend fun refreshCatalog()
+
     fun currentStudy(): StudySnapshot
 
     fun findMaterial(id: String): StudyMaterial?
 
     fun allMaterials(): List<StudyMaterial>
 
-    fun addMaterial(id: String)
+    suspend fun addMaterial(id: String)
 
-    fun markChapterRead(reference: ChapterReference)
+    suspend fun markChapterRead(reference: ChapterReference)
 
-    fun toggleHighlight(reference: ChapterReference)
+    suspend fun toggleHighlight(reference: ChapterReference)
 
-    fun saveNote(note: StudyNote)
+    suspend fun saveNote(note: StudyNote)
 
-    fun createCard(card: StudyCard)
+    suspend fun createCard(card: StudyCard)
 
-    fun submitQuiz(
+    suspend fun submitQuiz(
         materialId: String,
         correct: Boolean,
     )
 
-    fun scheduleCardReview(
+    suspend fun scheduleCardReview(
         cardId: String,
         intervalDays: Double,
         nextReviewAtEpochMillis: Long,

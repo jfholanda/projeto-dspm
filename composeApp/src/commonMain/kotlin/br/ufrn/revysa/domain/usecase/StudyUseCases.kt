@@ -1,5 +1,6 @@
 package br.ufrn.revysa.domain.usecase
 
+import br.ufrn.revysa.domain.model.CatalogState
 import br.ufrn.revysa.domain.model.ChapterReference
 import br.ufrn.revysa.domain.model.HomePrimaryAction
 import br.ufrn.revysa.domain.model.ReviewRating
@@ -23,6 +24,10 @@ internal class StudyUseCases(
 ) {
     fun observeStudy(): Flow<StudySnapshot> = repository.observeStudy()
 
+    fun observeCatalog(): Flow<CatalogState> = repository.observeCatalog()
+
+    suspend fun refreshCatalog() = repository.refreshCatalog()
+
     fun allMaterials(): List<StudyMaterial> = repository.allMaterials()
 
     fun libraryMaterials(
@@ -45,19 +50,19 @@ internal class StudyUseCases(
 
     fun material(id: String): StudyMaterial? = repository.findMaterial(id)
 
-    fun addMaterial(id: String) = repository.addMaterial(id)
+    suspend fun addMaterial(id: String) = repository.addMaterial(id)
 
-    fun markChapterRead(
+    suspend fun markChapterRead(
         materialId: String,
         chapter: Int,
     ) = repository.markChapterRead(ChapterReference(materialId, chapter))
 
-    fun toggleHighlight(
+    suspend fun toggleHighlight(
         materialId: String,
         chapter: Int,
     ) = repository.toggleHighlight(ChapterReference(materialId, chapter))
 
-    fun saveNote(
+    suspend fun saveNote(
         materialId: String,
         chapter: Int,
         text: String,
@@ -67,26 +72,38 @@ internal class StudyUseCases(
         }
     }
 
-    fun createCard(
+    suspend fun createCard(
         materialId: String,
         chapter: Int,
         question: String,
         answer: String,
     ): Boolean {
-        if (question.isBlank() || answer.isBlank() || material(materialId)?.chapters?.getOrNull(chapter) == null) return false
+        if (!canCreateCard(materialId, chapter, question, answer)) return false
         repository.createCard(StudyCard(materialId, chapter, question.trim(), answer.trim()))
         return true
     }
 
-    fun submitQuiz(
+    fun canCreateCard(
+        materialId: String,
+        chapter: Int,
+        question: String,
+        answer: String,
+    ): Boolean = question.isNotBlank() && answer.isNotBlank() && material(materialId)?.chapters?.getOrNull(chapter) != null
+
+    fun canSubmitQuiz(
+        materialId: String,
+        selectedAnswer: Int,
+    ): Boolean = material(materialId)?.answers?.indices?.contains(selectedAnswer) == true
+
+    suspend fun submitQuiz(
         materialId: String,
         selectedAnswer: Int,
     ): Boolean? {
         val material = material(materialId)
-        return when {
-            material == null || selectedAnswer !in material.answers.indices -> null
-            else -> (selectedAnswer == material.correctAnswerIndex).also { repository.submitQuiz(materialId, it) }
-        }
+        if (material == null || selectedAnswer !in material.answers.indices) return null
+        val isCorrect = selectedAnswer == material.correctAnswerIndex
+        repository.submitQuiz(materialId, isCorrect)
+        return isCorrect
     }
 
     fun reviewDueCards(snapshot: StudySnapshot = repository.currentStudy()): List<StudyCard> {
@@ -121,7 +138,7 @@ internal class StudyUseCases(
         return StudyHomeSummary(dueReviewCount, nextReading, primaryAction)
     }
 
-    fun recordReview(
+    suspend fun recordReview(
         cardId: String,
         rating: ReviewRating,
     ) {

@@ -21,6 +21,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import br.ufrn.revysa.domain.model.HomePrimaryAction
 import br.ufrn.revysa.domain.model.StudyReadingSuggestion
+import br.ufrn.revysa.presentation.LibraryScreenState
 
 @Composable
 internal fun HomeScreen(
@@ -78,7 +79,7 @@ internal fun HomeScreen(
 
 @Composable
 internal fun LibraryScreen(
-    state: LibraryUiState,
+    state: LibraryScreenState,
     onQuery: (String) -> Unit,
     onExplore: (Boolean) -> Unit,
     onSubjects: () -> Unit,
@@ -87,10 +88,10 @@ internal fun LibraryScreen(
     Screen("Sua biblioteca") {
         item {
             FilterChip(
-                modifier = Modifier.heightIn(min = 48.dp),
                 selected = !state.explore,
                 onClick = { onExplore(false) },
                 label = { Text("Meus materiais") },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("my-materials"),
             )
             FilterChip(
                 selected = state.explore,

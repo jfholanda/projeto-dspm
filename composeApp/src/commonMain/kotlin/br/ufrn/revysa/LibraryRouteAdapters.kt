@@ -1,22 +1,27 @@
 package br.ufrn.revysa
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import br.ufrn.revysa.domain.model.StudySnapshot
+import br.ufrn.revysa.presentation.LibraryScreenState
+import br.ufrn.revysa.presentation.LibraryViewModel
 import br.ufrn.revysa.presentation.StudyViewModel
 import br.ufrn.revysa.presentation.UiState
+import br.ufrn.revysa.presentation.collectAsPlatformState
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
 internal fun HomeRoute(navigate: (Any) -> Unit) {
     val viewModel = koinViewModel<StudyViewModel>()
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsPlatformState()
     StudyStateContent(state, viewModel::retry) { snapshot ->
         val materials = viewModel.materials().filter { it.id in snapshot.savedMaterialIds }
         HomeScreen(
@@ -33,16 +38,13 @@ internal fun HomeRoute(navigate: (Any) -> Unit) {
 
 @Composable
 internal fun LibraryRoute(navigate: (Any) -> Unit) {
-    val viewModel = koinViewModel<StudyViewModel>()
-    val state by viewModel.state.collectAsState()
-    var query by rememberSaveable { mutableStateOf("") }
-    var explore by rememberSaveable { mutableStateOf(false) }
-    StudyStateContent(state, viewModel::retry) { snapshot ->
-        val materials = viewModel.libraryMaterials(snapshot, query, explore)
+    val viewModel = koinViewModel<LibraryViewModel>()
+    val state by viewModel.state.collectAsPlatformState()
+    LibraryStateContent(state, viewModel::retry) { libraryState ->
         LibraryScreen(
-            LibraryUiState(query, explore, materialItems(snapshot, materials, viewModel)),
-            onQuery = { query = it },
-            onExplore = { explore = it },
+            libraryState,
+            onQuery = viewModel::onQueryChanged,
+            onExplore = viewModel::onExploreChanged,
             onSubjects = { navigate(Subjects) },
             onMaterial = { navigate(Material(it)) },
         )
@@ -55,7 +57,7 @@ internal fun MaterialRoute(
     navigate: (Any) -> Unit,
 ) {
     val viewModel = koinViewModel<StudyViewModel>()
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsPlatformState()
     StudyStateContent(state, viewModel::retry) { snapshot ->
         val material = viewModel.material(id)
         MaterialScreen(
@@ -89,6 +91,39 @@ internal fun StudyStateContent(
                 item { Action("Tentar novamente", "retry-load", onClick = onRetry) }
             }
         is UiState.Empty -> content(state.value)
-        is UiState.Success -> content(state.value)
+        is UiState.Success ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                content(state.value)
+                if (state.isStale) StaleContentNotice()
+            }
+    }
+}
+
+@Composable
+internal fun LibraryStateContent(
+    state: UiState<LibraryScreenState>,
+    onRetry: () -> Unit,
+    content: @Composable (LibraryScreenState) -> Unit,
+) {
+    when (state) {
+        UiState.Loading -> Screen("Carregando") { item { CircularProgressIndicator() } }
+        is UiState.Error ->
+            Screen("Não foi possível carregar") {
+                item { Text(state.message) }
+                item { Action("Tentar novamente", "retry-load", onClick = onRetry) }
+            }
+        is UiState.Empty -> content(state.value)
+        is UiState.Success ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                content(state.value)
+                if (state.value.isStale) StaleContentNotice()
+            }
+    }
+}
+
+@Composable
+private fun StaleContentNotice() {
+    Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+        Text("Exibindo conteúdo salvo. Atualização pendente.")
     }
 }

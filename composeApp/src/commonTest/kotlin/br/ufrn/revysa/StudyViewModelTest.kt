@@ -129,6 +129,7 @@ internal class StudyViewModelTest {
             val viewModel = viewModel(repository = repository, now = now)
             val card = repository.currentStudy().cards.single()
             viewModel.recordReview(card.id, ReviewRating.HARD)
+            advanceUntilIdle()
             val updated = repository.currentStudy().cards.single()
             assertEquals(1.5, updated.intervalDays)
             assertEquals(now + (1.5 * DAY_MILLIS).toLong(), updated.nextReviewAtEpochMillis)
@@ -171,6 +172,10 @@ internal class StudyViewModelTest {
                 if (it) flow { error("Falha de demonstração") } else delegate.observeStudy()
             }
 
+        override fun observeCatalog() = delegate.observeCatalog()
+
+        override suspend fun refreshCatalog() = delegate.refreshCatalog()
+
         fun recover() {
             fail.value = false
         }
@@ -181,22 +186,22 @@ internal class StudyViewModelTest {
 
         override fun allMaterials() = delegate.allMaterials()
 
-        override fun addMaterial(id: String) = delegate.addMaterial(id)
+        override suspend fun addMaterial(id: String) = delegate.addMaterial(id)
 
-        override fun markChapterRead(reference: ChapterReference) = delegate.markChapterRead(reference)
+        override suspend fun markChapterRead(reference: ChapterReference) = delegate.markChapterRead(reference)
 
-        override fun toggleHighlight(reference: ChapterReference) = delegate.toggleHighlight(reference)
+        override suspend fun toggleHighlight(reference: ChapterReference) = delegate.toggleHighlight(reference)
 
-        override fun saveNote(note: br.ufrn.revysa.domain.model.StudyNote) = delegate.saveNote(note)
+        override suspend fun saveNote(note: br.ufrn.revysa.domain.model.StudyNote) = delegate.saveNote(note)
 
-        override fun createCard(card: br.ufrn.revysa.domain.model.StudyCard) = delegate.createCard(card)
+        override suspend fun createCard(card: br.ufrn.revysa.domain.model.StudyCard) = delegate.createCard(card)
 
-        override fun submitQuiz(
+        override suspend fun submitQuiz(
             materialId: String,
             correct: Boolean,
         ) = delegate.submitQuiz(materialId, correct)
 
-        override fun scheduleCardReview(
+        override suspend fun scheduleCardReview(
             cardId: String,
             intervalDays: Double,
             nextReviewAtEpochMillis: Long,

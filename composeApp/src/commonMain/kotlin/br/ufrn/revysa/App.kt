@@ -20,10 +20,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -44,22 +44,35 @@ import androidx.navigation.navDeepLink
 import androidx.navigation.navOptions
 import androidx.navigation.toRoute
 import androidx.window.core.layout.WindowSizeClass
+import br.ufrn.revysa.data.demo.InMemoryStudyRepository
+import br.ufrn.revysa.domain.repository.StudyRepository
+import br.ufrn.revysa.presentation.PlatformLifecycleProvider
 import br.ufrn.revysa.presentation.StudyViewModel
+import br.ufrn.revysa.presentation.collectAsPlatformState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.koin.compose.KoinApplication
 
 @Composable
-fun App(
+internal fun App(
     deepLink: String? = null,
     deepLinkRequestId: Int = 0,
     windowSizeClass: WindowSizeClass = currentWindowAdaptiveInfo().windowSizeClass,
+    studyRepository: StudyRepository? = null,
 ) {
-    var savedSnapshot by rememberSaveable(stateSaver = studySnapshotSaver) { mutableStateOf(StudySnapshot.initial()) }
-    val dependencyModule =
-        remember {
-            appModule(savedSnapshot) { snapshot -> savedSnapshot = snapshot }
+    val savedSnapshot = rememberSaveable(stateSaver = studySnapshotSaver) { mutableStateOf(StudySnapshot.initial()) }
+    val repository =
+        remember(studyRepository) {
+            studyRepository ?: InMemoryStudyRepository(
+                savedSnapshot.value,
+                onSnapshotChanged = { snapshot -> savedSnapshot.value = snapshot },
+            )
         }
+    val dependencyModule = remember(repository) { appModule(repository) }
     KoinApplication(application = { modules(dependencyModule) }) {
-        AppContent(deepLink, deepLinkRequestId, windowSizeClass)
+        PlatformLifecycleProvider {
+            AppContent(deepLink, deepLinkRequestId, windowSizeClass)
+        }
     }
 }
 
@@ -70,10 +83,44 @@ private fun AppContent(
     windowSizeClass: WindowSizeClass,
 ) {
     val controller = rememberNavController()
+    val navigationScope = rememberCoroutineScope()
+    val navigate: (Any) -> Unit = { route ->
+        navigationScope.launch(Dispatchers.Main.immediate) { controller.navigate(route) }
+    }
+    val navigateTab: (Any) -> Unit = { route ->
+        navigationScope.launch(Dispatchers.Main.immediate) {
+            controller.navigate(route) {
+                popUpTo<Home> { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        }
+    }
+    val navigateDeepLink: (String) -> Unit = { uri ->
+        navigationScope.launch(Dispatchers.Main.immediate) {
+            controller.navigate(NavUri(uri), navOptions { launchSingleTop = true })
+        }
+    }
+    val popBackStack: () -> Unit = {
+        navigationScope.launch(Dispatchers.Main.immediate) { controller.popBackStack() }
+    }
+    val onBack: () -> Unit = {
+        navigationScope.launch(Dispatchers.Main.immediate) {
+            if (!controller.popBackStack()) controller.navigate(Home)
+        }
+    }
     var themeName by rememberSaveable { mutableStateOf(ThemeMode.System.name) }
     RevysaTheme(ThemeMode.valueOf(themeName)) {
-        AppLayout(controller, windowSizeClass) {
-            AppGraph(controller, ThemeMode.valueOf(themeName), deepLink, deepLinkRequestId) { themeName = it.name }
+        AppLayout(controller, windowSizeClass, navigate, navigateTab, onBack) {
+            AppGraph(
+                controller,
+                ThemeMode.valueOf(themeName),
+                deepLink,
+                deepLinkRequestId,
+                navigate,
+                navigateDeepLink,
+                popBackStack,
+            ) { themeName = it.name }
         }
     }
 }
@@ -82,6 +129,9 @@ private fun AppContent(
 private fun AppLayout(
     controller: NavHostController,
     windowSizeClass: WindowSizeClass,
+    navigate: (Any) -> Unit,
+    navigateTab: (Any) -> Unit,
+    onBack: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     val entry by controller.currentBackStackEntryAsState()
@@ -91,18 +141,18 @@ private fun AppLayout(
             topBar = {
                 Row(Modifier.statusBarsPadding()) {
                     TextButton(
-                        onClick = { if (!controller.popBackStack()) controller.navigate(Home) },
+                        onClick = onBack,
                         modifier = Modifier.heightIn(min = 48.dp).testTag("back"),
                     ) { Text("Voltar") }
-                    TextButton(onClick = { controller.navigate(Home) { launchSingleTop = true } }) {
+                    TextButton(onClick = { navigate(Home) }) {
                         Text("Revysa", style = MaterialTheme.typography.titleLarge)
                     }
                 }
             },
-            bottomBar = { if (!wide) AppNavigation(controller, entry?.destination, false) },
+            bottomBar = { if (!wide) AppNavigation(entry?.destination, false, navigateTab) },
         ) { padding ->
             Row(Modifier.padding(padding).imePadding().fillMaxSize()) {
-                if (wide) AppNavigation(controller, entry?.destination, true)
+                if (wide) AppNavigation(entry?.destination, true, navigateTab)
                 Column(Modifier.weight(1f)) { content() }
             }
         }
@@ -111,9 +161,9 @@ private fun AppLayout(
 
 @Composable
 private fun AppNavigation(
-    controller: NavHostController,
     destination: NavDestination?,
     wide: Boolean,
+    navigateRoute: (Any) -> Unit,
 ) {
     val items = listOf(Home, LibraryGraph, Review, Progress, Profile)
     val labels = listOf("Início", "Biblioteca", "Estudar", "Progresso", "Perfil")
@@ -126,13 +176,6 @@ private fun AppNavigation(
             destination?.hasRoute<Progress>() == true,
             destination?.hasRoute<Profile>() == true,
         )
-    val navigate: (Int) -> Unit = { index ->
-        controller.navigate(items[index]) {
-            popUpTo<Home> { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
     if (wide) {
         NavigationRail(
             Modifier.verticalScroll(rememberScrollState()).testTag("navigation-rail"),
@@ -141,7 +184,7 @@ private fun AppNavigation(
             items.indices.forEach { index ->
                 NavigationRailItem(
                     selected = selected[index],
-                    onClick = { navigate(index) },
+                    onClick = { navigateRoute(items[index]) },
                     icon = { Text(symbols[index], modifier = Modifier.clearAndSetSemantics { }) },
                     label = { Text(labels[index]) },
                     modifier = Modifier.testTag("nav-$index"),
@@ -153,7 +196,7 @@ private fun AppNavigation(
             items.indices.forEach { index ->
                 NavigationBarItem(
                     selected = selected[index],
-                    onClick = { navigate(index) },
+                    onClick = { navigateRoute(items[index]) },
                     icon = { Text(symbols[index], modifier = Modifier.clearAndSetSemantics { }) },
                     label = { Text(labels[index]) },
                     modifier = Modifier.testTag("nav-$index"),
@@ -169,40 +212,43 @@ private fun AppGraph(
     theme: ThemeMode,
     deepLink: String?,
     deepLinkRequestId: Int,
+    navigate: (Any) -> Unit,
+    navigateDeepLink: (String) -> Unit,
+    popBackStack: () -> Unit,
     onTheme: (ThemeMode) -> Unit,
 ) {
     var handledUri by rememberSaveable { mutableStateOf<String?>(null) }
     var handledRequest by rememberSaveable { mutableStateOf(-1) }
     NavHost(controller, startDestination = Home) {
-        composable<Home> { HomeRoute(controller::navigateTo) }
+        composable<Home> { HomeRoute(navigate) }
         navigation<LibraryGraph>(startDestination = Library) {
-            composable<Library> { LibraryRoute(controller::navigateTo) }
+            composable<Library> { LibraryRoute(navigate) }
             composable<Subjects> {
                 val viewModel = org.koin.compose.viewmodel.koinViewModel<StudyViewModel>()
-                val state by viewModel.state.collectAsState()
+                val state by viewModel.state.collectAsPlatformState()
                 StudyStateContent(state, viewModel::retry) {
-                    SubjectsScreen(viewModel.materials()) { controller.navigate(Material(it)) }
+                    SubjectsScreen(viewModel.materials()) { navigate(Material(it)) }
                 }
             }
             composable<Material>(deepLinks = listOf(navDeepLink<Material>(basePath = "revysa://material"))) { entry ->
-                MaterialRoute(entry.toRoute<Material>().id, controller::navigateTo)
+                MaterialRoute(entry.toRoute<Material>().id, navigate)
             }
             composable<Reader> { entry ->
-                ReaderRoute(entry.toRoute(), controller::navigateTo)
+                ReaderRoute(entry.toRoute(), navigate)
             }
             composable<Notes> { entry -> NotesRoute(entry.toRoute()) }
             composable<CreateCard> { entry ->
-                CreateCardRoute(entry.toRoute()) { controller.popBackStack() }
+                CreateCardRoute(entry.toRoute(), popBackStack)
             }
             composable<Quiz> { entry -> QuizRoute(entry.toRoute<Quiz>().id) }
         }
         composable<Review> { ReviewRoute() }
-        composable<Progress> { ProgressRoute(controller::navigateTo) }
+        composable<Progress> { ProgressRoute(navigate) }
         composable<Profile> {
-            ProfileScreen(theme, onTheme, onLogin = { controller.navigate(Login) }, onRegister = { controller.navigate(Register) })
+            ProfileScreen(theme, onTheme, onLogin = { navigate(Login) }, onRegister = { navigate(Register) })
         }
-        composable<Login> { AuthRoute(false, controller::navigateTo) }
-        composable<Register> { AuthRoute(true, controller::navigateTo) }
+        composable<Login> { AuthRoute(false, navigate) }
+        composable<Register> { AuthRoute(true, navigate) }
     }
     LaunchedEffect(deepLink, deepLinkRequestId) {
         val alreadyHandled = handledUri == deepLink && handledRequest == deepLinkRequestId
@@ -211,11 +257,7 @@ private fun AppGraph(
         ) {
             handledUri = deepLink
             handledRequest = deepLinkRequestId
-            controller.navigate(NavUri(deepLink), navOptions { launchSingleTop = true })
+            navigateDeepLink(deepLink)
         }
     }
-}
-
-private fun NavHostController.navigateTo(route: Any) {
-    navigate(route)
 }
