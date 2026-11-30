@@ -49,7 +49,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sprint-1-verificacao
+          name: sprint-2-verificacao
           path: |
             composeApp/build/reports/
             composeApp/build/test-results/
@@ -57,7 +57,7 @@ jobs:
       - name: Publicar APK e JAR
         uses: actions/upload-artifact@v4
         with:
-          name: revysa-sprint-1
+          name: revysa-sprint-2
           path: |
             composeApp/build/outputs/apk/debug/*.apk
             composeApp/build/libs/*.jar

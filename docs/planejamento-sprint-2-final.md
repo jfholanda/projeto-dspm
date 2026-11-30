@@ -19,7 +19,7 @@ Auditoria estática da `main` em 19/11/2026. “Parcial” significa que há imp
 | Comunicação | componente separado | Pendente | O vídeo de 5 minutos não foi publicado/confirmado. Preparar demonstração real, escolhas técnicas e participação do integrante na *daily meeting* de 23 ou 25/11. |
 | Atividade no repositório | componente separado | Parcial | Issues e PRs da etapa arquitetural estão rastreados e integrados. Atualizar o quadro com tarefas finais e vínculos; manter CI verde e registrar os PRs/commits da conclusão. |
 
-O status acima foi atualizado durante a implementação em 30/11/2026. O workspace não possui o Android SDK no caminho apontado por `sdk.dir`; os builds Android devem ser confirmados no CI. A gravação/publicação do vídeo e a validação ao vivo do Supabase ainda dependem de acesso autenticado do responsável.
+O status acima foi atualizado durante a implementação em 30/11/2026. O workspace não possui o Android SDK no caminho apontado por `sdk.dir`; os builds Android devem ser confirmados no CI. O [PR #49](https://github.com/jfholanda/projeto-dspm/pull/49) está aberto e o CI ainda está executando. A gravação/publicação do vídeo e a validação ao vivo do Supabase ainda dependem de acesso autenticado do responsável.
 
 ## Cartões e PR
 
@@ -37,7 +37,7 @@ As tarefas oficiais T2–T11 estão associadas às issues já existentes e às n
 | T10 — documentação, APK e evidências | [#26](https://github.com/jfholanda/projeto-dspm/issues/26), [#27](https://github.com/jfholanda/projeto-dspm/issues/27) |
 | T11 — vídeo | [#27](https://github.com/jfholanda/projeto-dspm/issues/27) |
 
-As issues de código concluído serão fechadas por referência no PR. Issues que dependem de validação REST, teste Android, Release ou vídeo ficam abertas até esses itens terem evidência.
+O [PR #49](https://github.com/jfholanda/projeto-dspm/pull/49) fecha as issues de implementação concluída (#21–26 e #45). #27, #46, #47 e #48 permanecem abertas até haver evidência de Release/vídeo, consulta REST, validação Android e CI completo, respectivamente.
 
 ## Plano de trabalho até a entrega
 
@@ -60,7 +60,7 @@ Aplicar estas práticas ao implementar as tarefas acima. Elas vêm da [leitura d
 - Usar falhas nomeadas para falta de conexão e resposta inválida. Em falha de gravação, preservar os dados atuais na tela e mostrar um aviso recuperável.
 - Compor o repositório remoto com um cache persistente: salvar respostas bem-sucedidas; sem rede, usar o último valor guardado e sinalizar que está desatualizado; sem cache, apresentar o erro de conexão.
 - Configurar endereço/base URL e diretório de dados por plataforma, conceder `INTERNET` no Android e não habilitar HTTP sem TLS para o backend de produção.
-- Além dos testes exigidos de ViewModel e UI, testar o repositório remoto com Ktor `MockEngine`, o cache sem rede e a montagem do módulo Koin. Os testes existentes não cobrem esses três pontos.
+- Além dos testes exigidos de ViewModel e UI, os testes adicionados exercitam o repositório remoto com Ktor `MockEngine`, o cache sem rede e a montagem do módulo Koin.
 
 Não é necessário copiar exatamente as versões de bibliotecas do exemplo do professor. Deve-se manter compatibilidade com o catálogo atual e acrescentar os artefatos necessários (Lifecycle Compose/ViewModel, Ktor e o mecanismo de persistência escolhido).
 
@@ -70,6 +70,6 @@ Não é necessário copiar exatamente as versões de bibliotecas do exemplo do p
 2. Corrigir lacunas de ViewModel/estados, completar testes e manter o CI verde.
 3. Finalizar README, Release e vídeo.
 
-Autenticação, políticas RLS, fila de sincronização de escrita, resolução de conflitos, sincronização entre dispositivos, notificações, câmera/galeria, APK assinado de produção, flavors, relatório de cobertura, OWASP e vídeo de 10 minutos eram itens de planos anteriores ou extensões. **Não são critérios explícitos da rubrica atual da Sprint 2** e ficam fora do caminho crítico, a menos que sejam necessários para o backend escolhido ou decididos como extra depois dos requisitos oficiais.
+Autenticação no app, fila de sincronização de escrita, resolução de conflitos, sincronização entre dispositivos, notificações, câmera/galeria, APK assinado de produção, flavors, relatório de cobertura, OWASP e vídeo de 10 minutos eram itens de planos anteriores ou extensões. **Não são critérios explícitos da rubrica atual da Sprint 2** e ficam fora do caminho crítico, a menos que sejam necessários para o backend escolhido ou decididos como extra depois dos requisitos oficiais. RLS continua necessária para expor somente os materiais publicados em leitura anônima, sem escrita pública.
 
 O backend declarado na proposta é Supabase. A rubrica exige usar o backend escolhido na Sprint 0, mas não exige autenticação no app. A implementação não deve incluir credenciais administrativas no cliente; definir a configuração pública necessária e as políticas do serviço antes de conectar dados pessoais.
