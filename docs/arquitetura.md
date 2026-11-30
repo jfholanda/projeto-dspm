@@ -33,7 +33,7 @@ O fluxo de catálogo inicia com `Loading`. O repositório lê o DataStore e exib
 
 ## Persistência e privacidade
 
-O catálogo remoto é público para leitura, com RLS ativo e política anônima limitada a `is_published = true`. O app não escreve no Supabase e não envia dados pessoais. Login e cadastro continuam como demonstração. Cartões, notas, progresso, respostas do quiz e materiais salvos ficam apenas no DataStore local.
+O aplicativo espera um catálogo público somente para leitura, com RLS e política anônima limitada a `is_published = true`. O responsável informou que a tabela e o RLS foram criados no projeto Supabase; a política de leitura, a carga dos três materiais e a consulta REST ainda aguardam aplicação e validação autenticadas. O app não escreve no Supabase e não envia dados pessoais. Login e cadastro continuam como demonstração. Cartões, notas, progresso, respostas do quiz e materiais salvos ficam apenas no DataStore local.
 
 O Android usa o diretório privado do aplicativo (`filesDir/datastore`). Desktop grava no diretório de dados do usuário (`~/.local/share/revysa`). A URL e chave pública do Supabase são lidas de `local.properties`, que é ignorado pelo Git; o `sdk.dir` desse arquivo deve ser preservado. A chave administrativa `service_role` nunca deve ser usada pelo cliente.
 
