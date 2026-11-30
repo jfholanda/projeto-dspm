@@ -37,7 +37,7 @@ supabase.url=https://<project-ref>.supabase.co
 supabase.anonKey=<public-anon-key>
 ```
 
-O aplicativo usa a chave pública apenas no cliente. A tabela `study_materials` deve manter RLS ativado e permitir `SELECT` anônimo somente para linhas com `is_published = true`; não configure uma chave `service_role` no app. Sem conexão, o app usa o catálogo salvo e indica que está desatualizado.
+O aplicativo usa a chave pública apenas no cliente. No SQL Editor do projeto Supabase, execute [`supabase/setup.sql`](supabase/setup.sql) para ativar RLS, limitar a leitura anônima a linhas com `is_published = true` e inserir/atualizar os três materiais próprios do catálogo de demonstração. O app não precisa de escrita pública; não configure uma chave `service_role` nele. Sem conexão, o app usa o catálogo salvo e indica que está desatualizado.
 
 Para compilar a Release pelo GitHub Actions, configure também as variáveis de repositório `SUPABASE_URL` e `SUPABASE_ANON_KEY` em **Settings → Secrets and variables → Actions → Variables**. O workflow grava essas variáveis apenas no `local.properties` temporário do runner e falha se estiverem ausentes.
 
