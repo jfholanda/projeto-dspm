@@ -10,16 +10,16 @@ Auditoria estática da `main` em 19/11/2026. “Parcial” significa que há imp
 
 | Critério oficial | Peso | Situação | Evidência e lacuna |
 |---|---:|---|---|
-| Estado e arquitetura | 25% | Implementado no código; validação final pendente | `StudyViewModel`, `LibraryViewModel` e `AuthViewModel` cobrem os fluxos de dados, revisão, quiz e formulários; Koin injeta as dependências em `commonMain`. O domínio não importa Compose nem infraestrutura. Android coleta com `collectAsStateWithLifecycle`; Desktop usa o coletor correspondente à plataforma. |
+| Estado e arquitetura | 25% | Implementado; CI da PR verde | `StudyViewModel`, `LibraryViewModel` e `AuthViewModel` cobrem os fluxos de dados, revisão, quiz e formulários; Koin injeta as dependências em `commonMain`. O domínio não importa Compose nem infraestrutura. Android coleta com `collectAsStateWithLifecycle`; Desktop usa o coletor correspondente à plataforma. |
 | Estados de interface | 15% | Implementado no código | `UiState` e `CatalogState` distinguem carregamento, erro, vazio e sucesso; as rotas usam `when` exaustivo e oferecem retentativa. `NO_CONNECTION` e `INVALID_RESPONSE` geram mensagens distintas. |
-| Dados reais e erro de rede | 25% | Implementação pronta; integração ao vivo pendente | Ktor Client, DTO separado, mapeamento, permissão `INTERNET` e testes `MockEngine` estão no código. O projeto Supabase foi informado como criado, mas ainda faltam aplicar a política pública autorizada, carregar os três materiais e validar a consulta REST; `local.properties` ainda não tem URL/chave. |
+| Dados reais e erro de rede | 25% | Código e CI prontos; integração ao vivo pendente | Ktor Client, DTO separado, mapeamento, permissão `INTERNET` e testes `MockEngine` passaram no CI. O projeto e a tabela Supabase foram informados como criados, com RLS ativo; ainda faltam aplicar a política pública autorizada, carregar os três materiais e validar a consulta REST. `local.properties` ainda não tem URL/chave. |
 | Persistência local | 10% | Implementado; verificação Android pendente | DataStore guarda catálogo, snapshot e horário de atualização. O cache reaparece como desatualizado; sem cache há erro recuperável. Testes cobrem reabertura, modo sem rede e falha de gravação. |
-| Testes | 15% | Desktop local verde; CI final pendente | A suíte tem mais de cinco testes de ViewModel com Turbine e mais de cinco testes de interface, além de MockEngine e DataStore. `desktopTest` concluiu 54 testes; `ktlintCheck`, `detekt` e `desktopJar` também passaram localmente. O CI da branch ainda deve validar `allTests` e `assembleDebug`. |
-| App e documentação | 10% | Parcial | README e `docs/arquitetura.md` foram atualizados com backend, cache e execução. Ainda faltam CI verde da branch, publicar o APK numa Release e percorrer manualmente o app Android online/offline. |
+| Testes | 15% | CI da PR verde | A suíte tem mais de cinco testes de ViewModel com Turbine e mais de cinco testes de interface, além de MockEngine e DataStore. `desktopTest` concluiu 54 testes localmente. O CI da PR #49 passou `ktlintCheck`, `detekt`, `allTests`, `assembleDebug` e `desktopJar`; o CI acionado em `main` ainda está executando. |
+| App e documentação | 10% | Parcial | README e `docs/arquitetura.md` cobrem backend, cache e execução. Falta publicar o APK numa Release e percorrer manualmente o app Android online/offline. O workflow da tag parou antes da compilação porque `SUPABASE_URL` e `SUPABASE_ANON_KEY` não estão cadastradas nas variáveis de Actions do repositório. |
 | Comunicação | componente separado | Pendente | O vídeo de 5 minutos não foi publicado/confirmado. Preparar demonstração real, escolhas técnicas e participação do integrante na *daily meeting* de 23 ou 25/11. |
-| Atividade no repositório | componente separado | Parcial | Issues e PRs da etapa arquitetural estão rastreados e integrados. Atualizar o quadro com tarefas finais e vínculos; manter CI verde e registrar os PRs/commits da conclusão. |
+| Atividade no repositório | componente separado | Parcial | O [PR #49](https://github.com/jfholanda/projeto-dspm/pull/49) foi integrado em `main`; issues #21–26 e #45 fecharam por referência. #27 e #46–48 continuam abertas enquanto faltam vídeo/Release, consulta REST, verificação Android e CI da main. Atualizar o quadro de tarefas com a evidência final. |
 
-O status acima foi atualizado durante a implementação em 30/11/2026. O workspace não possui o Android SDK no caminho apontado por `sdk.dir`; os builds Android devem ser confirmados no CI. O [PR #49](https://github.com/jfholanda/projeto-dspm/pull/49) está aberto e o CI ainda está executando. A gravação/publicação do vídeo e a validação ao vivo do Supabase ainda dependem de acesso autenticado do responsável.
+O status acima foi atualizado em 30/11/2026. O workspace não possui o Android SDK no caminho apontado por `sdk.dir`; a PR #49 confirmou `assembleDebug` e `allTests` no GitHub Actions, e o CI de `main` ainda está executando. A [execução do workflow de Release](https://github.com/jfholanda/projeto-dspm/actions/runs/46459766925) falhou na etapa de configuração porque faltam as variáveis `SUPABASE_URL` e `SUPABASE_ANON_KEY`. A gravação/publicação do vídeo e a validação ao vivo do Supabase ainda dependem de acesso autenticado do responsável.
 
 ## Cartões e PR
 
@@ -37,7 +37,7 @@ As tarefas oficiais T2–T11 estão associadas às issues já existentes e às n
 | T10 — documentação, APK e evidências | [#26](https://github.com/jfholanda/projeto-dspm/issues/26), [#27](https://github.com/jfholanda/projeto-dspm/issues/27) |
 | T11 — vídeo | [#27](https://github.com/jfholanda/projeto-dspm/issues/27) |
 
-O [PR #49](https://github.com/jfholanda/projeto-dspm/pull/49) fecha as issues de implementação concluída (#21–26 e #45). #27, #46, #47 e #48 permanecem abertas até haver evidência de Release/vídeo, consulta REST, validação Android e CI completo, respectivamente.
+O [PR #49](https://github.com/jfholanda/projeto-dspm/pull/49) foi integrado; #21–26 e #45 fecharam por referência. #27, #46, #47 e #48 permanecem abertas até haver evidência de Release/vídeo, consulta REST, validação Android e CI completo, respectivamente.
 
 ## Plano de trabalho até a entrega
 
