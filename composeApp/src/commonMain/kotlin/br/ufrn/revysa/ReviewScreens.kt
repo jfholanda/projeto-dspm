@@ -99,9 +99,11 @@ internal fun QuizScreen(
                 Action("Conferir resposta", "submit-quiz", enabled = state.selected >= 0 && !state.submitted, onClick = onSubmit)
             }
             if (state.submitted) {
+                val correctAnswer = material.answers.getOrNull(material.correctAnswerIndex).orEmpty()
+                val feedback = if (state.isCorrect == true) "Correto! $correctAnswer." else "Vamos revisar: $correctAnswer."
                 item {
                     Text(
-                        if (state.selected == 0) "Correto! ${material.answers.first()}." else "Vamos revisar: ${material.answers.first()}.",
+                        feedback,
                         modifier = Modifier.testTag("quiz-feedback").semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }

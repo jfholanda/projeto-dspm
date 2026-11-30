@@ -8,8 +8,6 @@ internal data class HomeUiState(
     val summary: br.ufrn.revysa.domain.model.StudyHomeSummary,
 )
 
-internal data class LibraryUiState(val query: String, val explore: Boolean, val materials: List<MaterialItem>)
-
 internal data class MaterialUiState(val material: StudyMaterial?, val progress: Float = 0f, val saved: Boolean = false)
 
 internal data class ReaderUiState(val materialTitle: String, val chapter: Chapter?, val highlighted: Boolean, val read: Boolean)
@@ -37,7 +35,12 @@ internal data class ReviewUiState(
     val revealed: Boolean,
 )
 
-internal data class QuizUiState(val material: StudyMaterial?, val selected: Int, val submitted: Boolean)
+internal data class QuizUiState(
+    val material: StudyMaterial?,
+    val selected: Int,
+    val submitted: Boolean,
+    val isCorrect: Boolean? = null,
+)
 
 internal data class ProgressUiState(
     val readCount: Int,

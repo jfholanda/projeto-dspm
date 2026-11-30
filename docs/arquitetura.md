@@ -1,34 +1,47 @@
 # Arquitetura do Revysa
 
-## Visão geral
+## Fluxo de dados
 
-O app mantém um único módulo Gradle multiplataforma e separa responsabilidades por pacotes em `commonMain`. A interface compartilhada continua servindo Android e Desktop.
+A interface e o domínio são compartilhados entre Android e Desktop. As rotas coletam estados dos ViewModels; os casos de uso aplicam regras; o contrato de repositório fica no domínio. A implementação combina a API pública de materiais com o cache e o estado local persistidos.
 
 ```mermaid
 flowchart TD
-    UI[Compose: telas e rotas] --> VM[Presentation: StudyViewModel e UiState]
-    VM --> UC[Domain: casos de uso]
-    UC --> Repo[Domain: contrato StudyRepository]
-    Repo -. implementado por .-> Data[Data: InMemoryStudyRepository]
-    Data --> Catalog[Data: catálogo demonstrativo]
-    DI[Koin: composição de dependências] --> VM
-    DI --> Data
+    UI[Compose UI e rotas] -->|eventos e collectAsStateWithLifecycle| VM[ViewModels multiplataforma]
+    VM --> UC[Casos de uso]
+    UC --> Repo[Interface StudyRepository no domínio]
+    Repo -. implementação .-> Data[DataStoreStudyRepository]
+    Data -->|GET somente leitura| Ktor[Ktor Client e DTO Supabase]
+    Data -->|catálogo, snapshot e atualização| Store[DataStore Preferences]
+    Ktor --> Supabase[(Supabase study_materials)]
+    Platform[Factories expect/actual] --> Ktor
+    Platform --> Store
+    Koin[Koin commonMain] --> VM
+    Koin --> Repo
 ```
 
-## Responsabilidades
+O fluxo de catálogo inicia com `Loading`. O repositório lê o DataStore e exibe o catálogo encontrado como `Success(isStale = true)` enquanto tenta atualizar pela rede. Uma resposta válida substitui o catálogo e é salva com o instante da atualização. Se a requisição falhar, o cache continua disponível e marcado como desatualizado; sem cache, a tela exibe erro recuperável. `NoConnection` e `InvalidResponse` têm mensagens diferentes e oferecem retentativa.
 
-- `domain/model`: materiais, capítulos, cartões, notas, estado do estudo e avaliação de revisão. Não importa Compose nem infraestrutura.
-- `domain/repository`: contrato para observar e alterar materiais, progresso, cartões, notas e resultados de quiz.
-- `domain/usecase`: operações da aplicação, validações e cálculo do próximo intervalo de revisão.
-- `data/demo`: catálogo fixo e repositório em memória. O repositório publica alterações por `StateFlow` e mantém um snapshot serializável para restauração durante recriação da Activity; não grava em disco nem em backend.
-- `presentation`: `StudyViewModel` publica `UiState` selado (`Loading`, `Error`, `Empty`, `Success`) e encaminha ações aos casos de uso.
-- telas Compose recebem dados e callbacks. Rotas coletam o estado do ViewModel e o convertem para os modelos de apresentação já usados pelas telas.
+## Camadas e responsabilidades
 
-## Estado e injeção
+- `domain/model`: materiais, capítulos, progresso, cartões, notas e estados do catálogo. Não importa Compose, Ktor, DataStore ou Koin.
+- `domain/repository`: contrato assíncrono `StudyRepository`, com `Flow` para estado e mutações `suspend`.
+- `domain/usecase`: consulta do catálogo, validação de operações, progresso, revisão espaçada e regras de estudo.
+- `data/remote`: cliente Ktor, DTOs serializáveis separados de `StudyMaterial` e conversão explícita. A consulta Supabase usa `expectSuccess = true`, `ignoreUnknownKeys = true` e filtra materiais publicados.
+- `data/local`: repositório que combina rede e cache. O DataStore grava o catálogo, `StudySnapshot` e horário da última atualização. Falhas de gravação preservam a resposta e as alterações atuais em memória.
+- `presentation`: ViewModels recebem casos de uso por Koin e publicam estado imutável em `StateFlow`. A UI trata `Loading`, `Error`, `Empty` e `Success` por `when` exaustivo.
+- Rotas e telas: coletam o estado e encaminham eventos. No Android a coleta usa `collectAsStateWithLifecycle`; no Desktop a implementação de plataforma usa `collectAsState`, com um proprietário de lifecycle para ViewModels.
 
-O ViewModel multiplataforma usa `viewModelScope` e expõe `StateFlow`. Koin monta o repositório demonstrativo, os casos de uso e o ViewModel em `commonMain`. O escopo do ViewModel acompanha o destino de navegação; o repositório dura pela sessão do app.
+## Persistência e privacidade
 
-As telas de login/cadastro continuam demonstrativas e locais à apresentação: não há autenticação nem persistência de credenciais. Busca, seleção do quiz e campos de formulário são estado de interação da tela; operações que alteram o estudo passam pelo ViewModel e pelos casos de uso.
+O catálogo remoto é público para leitura, com RLS ativo e política anônima limitada a `is_published = true`. O app não escreve no Supabase e não envia dados pessoais. Login e cadastro continuam como demonstração. Cartões, notas, progresso, respostas do quiz e materiais salvos ficam apenas no DataStore local.
+
+O Android usa o diretório privado do aplicativo (`filesDir/datastore`). Desktop grava no diretório de dados do usuário (`~/.local/share/revysa`). A URL e chave pública do Supabase são lidas de `local.properties`, que é ignorado pelo Git; o `sdk.dir` desse arquivo deve ser preservado. A chave administrativa `service_role` nunca deve ser usada pelo cliente.
+
+## Gerenciamento de estado
+
+`StateFlow` foi escolhido para publicar um valor atual, observável e imutável a cada ViewModel, incluindo quando a UI é recriada ou volta ao primeiro plano. O escopo do ViewModel acompanha a tela; I/O é feito em corrotinas `suspend`. Estado efêmero de entrada e apresentação, como o texto digitado ou o item selecionado, pode permanecer na UI; validação e mutações de domínio devem passar pelo ViewModel e pelos casos de uso.
+
+Na Sprint 1, o estado de interação era mantido em `remember` e os dados estavam em memória. Isso simplificava a demonstração, mas não dava estado observável fora da composição nem sobrevivia ao encerramento do processo. `StateFlow` e ViewModels tornam as regras testáveis com Turbine, enquanto DataStore resolve a persistência offline sem introduzir um banco relacional para o catálogo pequeno e de leitura predominante.
 
 ## Revisão espaçada
 
@@ -43,16 +56,9 @@ Cada cartão guarda `intervalDays` e `nextReviewAtEpochMillis`. Cartões novos c
 
 Intervalos fracionários são mantidos. O relógio é uma dependência injetada para permitir testes determinísticos. A fila contém cartões cujo horário de revisão chegou; após a avaliação, o cartão sai da fila atual e recebe uma próxima data.
 
-## Decisões e limites
+## Limites conhecidos
 
-- Camadas em pacotes, em vez de novos módulos Gradle, reduzem alterações de build e mantêm o alvo multiplataforma atual.
-- Koin fornece injeção comum a Android/Desktop; ViewModels mantêm estado observável fora das funções de tela.
-- O repositório demonstrativo implementa o mesmo contrato que uma futura fonte persistente/remota poderá atender.
-- Estado sobrevive a navegação e recriação da Activity enquanto o snapshot puder ser salvo; não há persistência durável após encerramento do processo.
-- Backend, banco local, autenticação real e sincronização ficam fora da Sprint 2.
-
-### Alternativas consideradas
-
-- **Módulos Gradle separados por camada:** dariam isolamento de build mais forte, mas aumentariam a mudança estrutural sem benefício necessário para este incremento. As fronteiras de pacote deixam a migração futura possível.
-- **Instanciação manual de dependências:** seria suficiente para o conjunto pequeno de objetos, mas não atenderia à exigência de injeção por Koin nem facilitaria trocar o fake pelo repositório da próxima etapa.
-- **Estado Compose nos adaptadores de rota:** era a solução da Sprint 1, simples para a demonstração. `StateFlow` em ViewModel foi escolhido para separar ciclo de vida e regras da UI e permitir testes sem renderizar telas.
+- A configuração local do Supabase ainda precisa ser preenchida e a consulta REST pública validada antes da demonstração online.
+- Login e cadastro não autenticam usuários; os dados pessoais de estudo não são sincronizados entre dispositivos.
+- Os testes automatizados usam `MockEngine` e um DataStore temporário; não dependem do backend ao vivo.
+- A suíte Desktop verifica a UI compartilhada; não substitui a verificação manual em aparelho Android.

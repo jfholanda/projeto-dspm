@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import br.ufrn.revysa.domain.model.HomePrimaryAction
 import br.ufrn.revysa.domain.model.StudyHomeSummary
+import br.ufrn.revysa.presentation.LibraryMaterialItem
+import br.ufrn.revysa.presentation.LibraryScreenState
 
 @Preview(name = "HomePreview", widthDp = 390, heightDp = 740)
 @Composable
@@ -21,13 +23,22 @@ internal fun HomeEmptyPreview() {
 @Preview(name = "LibraryPreview", widthDp = 390, heightDp = 740)
 @Composable
 internal fun LibraryPreview() {
-    PreviewFrame { LibraryScreen(LibraryUiState("", false, listOf(PreviewFixtures.item)), {}, {}, {}, {}) }
+    val item = PreviewFixtures.item
+    PreviewFrame {
+        LibraryScreen(
+            LibraryScreenState("", false, listOf(LibraryMaterialItem(item.material, item.progress))),
+            {},
+            {},
+            {},
+            {},
+        )
+    }
 }
 
 @Preview(name = "LibraryEmptyPreview", widthDp = 390, heightDp = 740)
 @Composable
 internal fun LibraryEmptyPreview() {
-    PreviewFrame { LibraryScreen(LibraryUiState("inexistente", false, emptyList()), {}, {}, {}, {}) }
+    PreviewFrame { LibraryScreen(LibraryScreenState("inexistente", false, emptyList()), {}, {}, {}, {}) }
 }
 
 @Preview(name = "SubjectsPreview", widthDp = 390, heightDp = 740)
@@ -45,5 +56,14 @@ internal fun MaterialPreview() {
 @Preview(name = "Biblioteca larga escura", widthDp = 1000, heightDp = 740)
 @Composable
 internal fun LibraryWideDarkPreview() {
-    PreviewFrame(dark = true) { LibraryScreen(LibraryUiState("", false, listOf(PreviewFixtures.item)), {}, {}, {}, {}) }
+    val item = PreviewFixtures.item
+    PreviewFrame(dark = true) {
+        LibraryScreen(
+            LibraryScreenState("", false, listOf(LibraryMaterialItem(item.material, item.progress))),
+            {},
+            {},
+            {},
+            {},
+        )
+    }
 }

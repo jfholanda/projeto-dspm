@@ -2,6 +2,38 @@
 
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
+val localSupabaseProperties =
+    Properties().apply {
+        val file = rootProject.file("local.properties")
+        if (file.exists()) file.inputStream().use { load(it) }
+    }
+val supabaseProjectUrl = localSupabaseProperties.getProperty("supabase.url", "")
+val supabasePublicKey = localSupabaseProperties.getProperty("supabase.anonKey", "")
+val generatedSupabaseConfig = layout.buildDirectory.dir("generated/supabase/commonMain")
+val generateSupabaseConfig =
+    tasks.register("generateSupabaseConfig") {
+        inputs.property("supabaseProjectUrl", supabaseProjectUrl)
+        inputs.property("supabasePublicKey", supabasePublicKey)
+        outputs.dir(generatedSupabaseConfig)
+        doLast {
+            fun String.asKotlinString(): String =
+                "\"" + replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+            val source =
+                """
+                package br.ufrn.revysa.data.remote
+
+                internal object GeneratedSupabaseConfig {
+                    const val PROJECT_URL = ${supabaseProjectUrl.asKotlinString()}
+                    const val PUBLIC_KEY = ${supabasePublicKey.asKotlinString()}
+                }
+                """.trimIndent()
+            val destination = generatedSupabaseConfig.get().file("br/ufrn/revysa/data/remote/GeneratedSupabaseConfig.kt").asFile
+            destination.parentFile.mkdirs()
+            destination.writeText("$source\n")
+        }
+    }
 
 plugins {
     alias(libs.plugins.kotlinSerialization)
@@ -24,6 +56,7 @@ kotlin {
 
     sourceSets {
         val desktopMain by getting
+        val commonMain by getting
 
         commonMain.dependencies {
             implementation(compose.runtime)
@@ -39,16 +72,25 @@ kotlin {
             implementation(libs.koin.core.viewmodel)
             implementation(libs.koin.compose)
             implementation(libs.koin.compose.viewmodel)
+            implementation(libs.lifecycle.runtime.compose)
+            implementation(libs.ktor.client.core)
+            implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.serialization.kotlinx.json)
+            implementation(libs.datastore.preferences.core)
         }
+
+        commonMain.kotlin.srcDir(generatedSupabaseConfig)
 
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            implementation(libs.ktor.client.okhttp)
         }
 
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
             implementation(libs.turbine)
+            implementation(libs.ktor.client.mock)
         }
 
         val desktopTest by getting {
@@ -60,8 +102,15 @@ kotlin {
 
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutines.swing)
+            implementation(libs.ktor.client.cio)
         }
     }
+}
+
+tasks.configureEach {
+    if (name.startsWith("compile") && name.contains("Kotlin", ignoreCase = true)) dependsOn(generateSupabaseConfig)
+    if (name.contains("ktlint", ignoreCase = true) || name == "detekt") dependsOn(generateSupabaseConfig)
 }
 
 android {
