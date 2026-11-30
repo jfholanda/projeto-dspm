@@ -4,16 +4,20 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.util.Properties
 
+val localSupabaseProperties =
+    Properties().apply {
+        val file = rootProject.file("local.properties")
+        if (file.exists()) file.inputStream().use { load(it) }
+    }
+val supabaseProjectUrl = localSupabaseProperties.getProperty("supabase.url", "")
+val supabasePublicKey = localSupabaseProperties.getProperty("supabase.anonKey", "")
 val generatedSupabaseConfig = layout.buildDirectory.dir("generated/supabase/commonMain")
 val generateSupabaseConfig =
     tasks.register("generateSupabaseConfig") {
-        val localPropertiesFile = rootProject.file("local.properties")
-        inputs.file(localPropertiesFile).optional()
+        inputs.property("supabaseProjectUrl", supabaseProjectUrl)
+        inputs.property("supabasePublicKey", supabasePublicKey)
         outputs.dir(generatedSupabaseConfig)
         doLast {
-            val localProperties = Properties()
-            if (localPropertiesFile.exists()) localPropertiesFile.inputStream().use { localProperties.load(it) }
-
             fun String.asKotlinString(): String =
                 "\"" + replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
             val source =
@@ -21,8 +25,8 @@ val generateSupabaseConfig =
                 package br.ufrn.revysa.data.remote
 
                 internal object GeneratedSupabaseConfig {
-                    const val PROJECT_URL = ${localProperties.getProperty("supabase.url", "").asKotlinString()}
-                    const val PUBLIC_KEY = ${localProperties.getProperty("supabase.anonKey", "").asKotlinString()}
+                    const val PROJECT_URL = ${supabaseProjectUrl.asKotlinString()}
+                    const val PUBLIC_KEY = ${supabasePublicKey.asKotlinString()}
                 }
                 """.trimIndent()
             val destination = generatedSupabaseConfig.get().file("br/ufrn/revysa/data/remote/GeneratedSupabaseConfig.kt").asFile
