@@ -18,7 +18,7 @@ Na etapa de interface, os dados eram demonstrativos e ficavam em memória; login
 
 O ajuste do professor definiu a Sprint 2 como entrega final do semestre, com prazo em **30/11/2026, 23h59**. A implementação desta branch usa ViewModels multiplataforma, `StateFlow`, Ktor Client para o catálogo Supabase e DataStore para o catálogo em cache e o progresso local. Login e cadastro são demonstrações; nenhum dado pessoal é enviado ao backend. O [plano de adequação](docs/planejamento-sprint-2-final.md) mantém os critérios, as evidências e as pendências da entrega. A arquitetura está em [docs/arquitetura.md](docs/arquitetura.md).
 
-O catálogo remoto é somente leitura e deve retornar materiais publicados. A configuração Supabase fica em `local.properties`, fora do Git. O APK será anexado à [Release da Sprint 2](https://github.com/jfholanda/projeto-dspm/releases/tag/sprint-2-final-2026-11-30). **Vídeo de cinco minutos:** link a inserir após publicação não listada no YouTube.
+O catálogo remoto é somente leitura e deve retornar materiais publicados. A configuração Supabase fica em `local.properties`, fora do Git. O APK será anexado à [Release da Sprint 2](https://github.com/jfholanda/projeto-dspm/releases/tag/sprint-2-final-2026-11-30). **Vídeo de cinco minutos:** [Demonstração da Sprint 2 no YouTube](https://youtu.be/aXXTpIzvk4Y).
 
 ## Executar
 
@@ -97,7 +97,7 @@ Materiais demonstrativos: `machine-learning`, `design-software`, `redes`, `dive-
 
 [Guia do emulador Windows e previews](docs/emulador-windows-sprint-1.md). O Pixel 7/API 36 já está preparado, com TalkBack instalado. Isso não significa que a passagem humana com leitor de tela foi concluída.
 
-**Vídeo de cinco minutos:** link pendente de publicação. A gravação deve mostrar o catálogo online, os estados de carregamento/sucesso/erro/vazio, o cache em modo avião, a arquitetura e os testes com CI verde. Inserir aqui o link não listado do YouTube após a publicação.
+**Vídeo de cinco minutos:** [Demonstração da Sprint 2 no YouTube](https://youtu.be/aXXTpIzvk4Y). A gravação mostra o catálogo online, os estados de carregamento/sucesso/erro/vazio, o cache em modo avião, a arquitetura e os testes com CI verde.
 
 A implementação inclui rótulos, papéis, estados selecionados, áreas mínimas de 48 dp e testes de contraste. A passagem com leitor de tela e escala de fontes está em [acessibilidade-sprint-1.md](docs/acessibilidade-sprint-1.md), com os itens ainda não verificados explicitamente indicados.
 

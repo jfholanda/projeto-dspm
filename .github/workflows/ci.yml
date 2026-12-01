@@ -19,11 +19,11 @@ jobs:
       - name: Instalar bibliotecas nativas para testes Desktop
         run: sudo apt-get update && sudo apt-get install --yes libgl1 libegl1 libfontconfig1
 
-      - name: Configurar Java 17
+      - name: Configurar Java 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
