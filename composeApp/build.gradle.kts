@@ -20,9 +20,11 @@ val generateSupabaseConfig =
         doLast {
             fun String.asKotlinAssignment(): String {
                 val chunks =
-                    chunked(72).map { chunk ->
-                        "\"" + chunk.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
-                    }
+                    chunked(72)
+                        .ifEmpty { listOf("") }
+                        .map { chunk ->
+                            "\"" + chunk.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+                        }
                 return if (chunks.size == 1) {
                     " = ${chunks.single()}"
                 } else {
