@@ -177,9 +177,9 @@ private fun ReaderActionBar(
     }
 }
 
-@Suppress("CyclomaticComplexMethod", "ComplexCondition")
 private const val FENCE_MARKER_LENGTH = 3
 
+@Suppress("CyclomaticComplexMethod", "ComplexCondition")
 private fun splitMarkdownIntoLazyBlocks(
     markdown: String,
     maxBlockLength: Int = 1800,
