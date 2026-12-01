@@ -23,10 +23,10 @@ val generateSupabaseConfig =
                     chunked(72).map { chunk ->
                         "\"" + chunk.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r").replace("$", "\\$") + "\""
                     }
-                return if (chunks.size == 1) {
-                    " = ${chunks.single()}"
-                } else {
-                    " =\n                        " + chunks.joinToString(" +\n                            ")
+                return when {
+                    chunks.isEmpty() -> " = \"\""
+                    chunks.size == 1 -> " = ${chunks.single()}"
+                    else -> " =\n                        " + chunks.joinToString(" +\n                            ")
                 }
             }
             val source =
