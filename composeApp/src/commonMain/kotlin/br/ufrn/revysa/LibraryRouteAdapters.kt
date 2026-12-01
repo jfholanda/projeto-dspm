@@ -45,6 +45,7 @@ internal fun LibraryRoute(navigate: (Any) -> Unit) {
             libraryState,
             onQuery = viewModel::onQueryChanged,
             onExplore = viewModel::onExploreChanged,
+            onRefresh = viewModel::retry,
             onSubjects = { navigate(Subjects) },
             onMaterial = { navigate(Material(it)) },
         )

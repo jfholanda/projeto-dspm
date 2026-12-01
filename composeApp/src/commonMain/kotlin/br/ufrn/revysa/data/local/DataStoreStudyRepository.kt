@@ -252,6 +252,6 @@ internal class DataStoreStudyRepository(
         fun chapterContentKey(
             materialId: String,
             chapterIndex: Int,
-        ) = stringPreferencesKey("chapter_content_${materialId}_$chapterIndex")
+        ) = stringPreferencesKey("chapter_content_v2_${materialId}_$chapterIndex")
     }
 }

@@ -84,6 +84,7 @@ internal fun LibraryScreen(
     onExplore: (Boolean) -> Unit,
     onSubjects: () -> Unit,
     onMaterial: (String) -> Unit,
+    onRefresh: () -> Unit = {},
 ) {
     Screen("Sua biblioteca") {
         item {
@@ -100,6 +101,7 @@ internal fun LibraryScreen(
                 modifier = Modifier.heightIn(min = 48.dp).testTag("explore"),
             )
         }
+        item { Action("Atualizar catálogo", "refresh-catalog", onClick = onRefresh) }
         item {
             OutlinedTextField(
                 value = state.query,

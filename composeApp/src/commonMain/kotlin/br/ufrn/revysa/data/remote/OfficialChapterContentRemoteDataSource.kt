@@ -31,33 +31,23 @@ internal class OfficialChapterContentRemoteDataSource(
                 ChapterSourceFormat.NONE -> error("Formato de fonte não configurado.")
             }
         return when (chapter.sourceFormat) {
-            ChapterSourceFormat.MARKDOWN -> markdownToReadableText(sourceText)
+            ChapterSourceFormat.MARKDOWN -> normalizeMathDelimiters(markdownForReader(sourceText))
             ChapterSourceFormat.HTML -> htmlToReadableText(sourceText)
             ChapterSourceFormat.NONE -> sourceText
         }.trim()
     }
 }
 
-private fun markdownToReadableText(markdown: String): String =
+private fun markdownForReader(markdown: String): String =
     markdown
-        .replace(Regex("(?s)^---\\s*\\n.*?\\n---\\s*\\n"), "")
-        .replace(Regex("(?m)^\\s*\\([^\\n]+\\)=\\s*$"), "")
-        .replace(Regex("(?m)^\\s*\\[[^]]+]:\\s+\\S+.*$"), "")
-        .replace(Regex("!\\[([^]]*)](?:\\([^)]*\\)|\\[[^]]*])"), "[Imagem: $1]")
-        .replace(Regex("\\[([^]]+)]\\((?:[^()]|\\([^()]*\\))*\\)"), "$1")
-        .replace(Regex("(?m)^#{1,6}\\s*"), "")
-        .replace(Regex("(?m)^\\s*```[^\\n]*$"), "")
+        .replace(Regex("(?ms)^---\\s*\\n.*?^---\\s*\\n"), "")
         .replace(Regex("(?m)^\\s*\\{:[^}]+}\\s*$"), "")
         .replace(Regex("(?m)^\\s*:{3,}[^\\n]*$"), "")
-        .replace(Regex("\\*\\*([^*]+)\\*\\*"), "$1")
-        .replace(Regex("__([^_]+)__"), "$1")
-        .replace(Regex("\\*([^*]+)\\*"), "$1")
-        .replace(Regex("_([^_]+)_"), "$1")
-        .replace(Regex("`([^`]+)`"), "$1")
-        .replace(Regex("(?m)^\\s*>\\s?"), "")
-        .replace(Regex("(?m)^\\s*[-+*]\\s+"), "• ")
-        .replace(Regex("(?m)^\\s*(\\d+)\\.\\s+"), "$1. ")
-        .replace(Regex("\\n{3,}"), "\n\n")
+
+private fun normalizeMathDelimiters(markdown: String): String =
+    markdown
+        .replace(Regex("(?s)\\\\\\[(.*?)\\\\\\]")) { match -> "\n\n\$\$${match.groupValues[1]}\$\$\n\n" }
+        .replace(Regex("(?s)\\\\\\((.*?)\\\\\\)")) { match -> "\$${match.groupValues[1]}\$" }
 
 private fun htmlToReadableText(html: String): String {
     val mainContent =
@@ -74,7 +64,37 @@ private fun htmlToReadableText(html: String): String {
                 ?.get(1)
             ?: html
 
-    return mainContent
+    val extracted =
+        mainContent
+            .replace(
+                Regex("<math\\b([^>]*)>(.*?)</math>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)),
+            ) { math ->
+                val tex =
+                    Regex(
+                        "<annotation\\b[^>]*encoding=[\"']application/x-tex[\"'][^>]*>(.*?)</annotation>",
+                        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+                    ).find(math.groupValues[2])?.groupValues?.get(1)
+                if (tex == null) {
+                    math.value
+                } else if (math.groupValues[1].contains("display", ignoreCase = true)) {
+                    "\\[$tex\\]"
+                } else {
+                    "\\($tex\\)"
+                }
+            }
+            .replace(
+                Regex(
+                    "<script\\b[^>]*type=[\"']math/tex;?[^\"']*[\"'][^>]*>(.*?)</script>",
+                    setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+                ),
+            ) { math ->
+                if (math.value.substringBefore('>').contains("display", ignoreCase = true)) {
+                    "\\[${math.groupValues[1]}\\]"
+                } else {
+                    "\\(${math.groupValues[1]}\\)"
+                }
+            }
+    return extracted
         .replace(
             Regex("<(script|style|svg|nav|button|noscript)\\b[^>]*>.*?</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)),
             " ",
@@ -96,6 +116,7 @@ private fun htmlToReadableText(html: String): String {
         .replace(Regex("[\\t ]+"), " ")
         .replace(Regex(" *\\n *"), "\n")
         .replace(Regex("\\n{3,}"), "\n\n")
+        .let(::normalizeMathDelimiters)
 }
 
 private fun String.decodeHtmlEntities(): String {

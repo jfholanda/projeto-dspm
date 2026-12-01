@@ -17,7 +17,10 @@ internal fun ReaderRoute(
     val state by viewModel.state.collectAsPlatformState()
     val chapterLoad by viewModel.readerChapter.collectAsPlatformState()
     StudyStateContent(state, viewModel::retry) { snapshot ->
-        LaunchedEffect(route.id, route.chapter) { viewModel.loadReaderChapter(route.id, route.chapter) }
+        LaunchedEffect(route.id, route.chapter) {
+            viewModel.addMaterial(route.id)
+            viewModel.loadReaderChapter(route.id, route.chapter)
+        }
         val material = viewModel.material(route.id)
         val reference = ChapterReference(route.id, route.chapter)
         val chapterLoadMatches = chapterLoad.materialId == route.id && chapterLoad.chapterIndex == route.chapter
@@ -36,12 +39,15 @@ internal fun ReaderRoute(
                 loading = !chapterLoadMatches || chapterLoad.loading,
                 loadError = if (chapterLoadMatches) chapterLoad.error else null,
                 attribution = material?.description,
+                nextChapterTitle = material?.chapters?.getOrNull(route.chapter + 1)?.title,
             ),
             onHighlight = { viewModel.toggleHighlight(route.id, route.chapter) },
             onNotes = { navigate(Notes(route.id, route.chapter)) },
             onCreateCard = { navigate(CreateCard(route.id, route.chapter)) },
             onRead = { viewModel.markChapterRead(route.id, route.chapter) },
             onRetryChapter = { viewModel.loadReaderChapter(route.id, route.chapter) },
+            onNextChapter = { navigate(Reader(route.id, route.chapter + 1)) },
+            onQuiz = { navigate(Quiz(route.id)) },
         )
     }
 }

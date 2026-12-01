@@ -18,6 +18,7 @@ internal data class ReaderUiState(
     val loading: Boolean = false,
     val loadError: String? = null,
     val attribution: String? = null,
+    val nextChapterTitle: String? = null,
 )
 
 internal data class NotesUiState(
