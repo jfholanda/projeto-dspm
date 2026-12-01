@@ -49,6 +49,7 @@ private fun normalizeMathDelimiters(markdown: String): String =
         .replace(Regex("(?s)\\\\\\[(.*?)\\\\\\]")) { match -> "\n\n\$\$${match.groupValues[1]}\$\$\n\n" }
         .replace(Regex("(?s)\\\\\\((.*?)\\\\\\)")) { match -> "\$${match.groupValues[1]}\$" }
 
+@Suppress("LongMethod")
 private fun htmlToReadableText(html: String): String {
     val mainContent =
         Regex("<main\\b[^>]*>(.*?)</main>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
@@ -156,6 +157,10 @@ private fun markdownTables(html: String): String =
         }
     }
 
+private const val HEX_RADIX = 16
+private const val DECIMAL_RADIX = 10
+private const val MAX_HTML_ENTITY_CODE_POINT = 0xFFFF
+
 private fun String.decodeHtmlEntities(): String {
     var decoded = this
     val namedEntities =
@@ -169,7 +174,7 @@ private fun String.decodeHtmlEntities(): String {
     namedEntities.forEach { (entity, value) -> decoded = decoded.replace(entity, value, ignoreCase = true) }
     return Regex("&#(x[0-9a-fA-F]+|[0-9]+);").replace(decoded) { match ->
         val digits = match.groupValues[1]
-        val codePoint = digits.removePrefix("x").toIntOrNull(if (digits.startsWith("x")) 16 else 10)
-        codePoint?.takeIf { it in 0..0xFFFF }?.toChar()?.toString() ?: match.value
+        val codePoint = digits.removePrefix("x").toIntOrNull(if (digits.startsWith("x")) HEX_RADIX else DECIMAL_RADIX)
+        codePoint?.takeIf { it in 0..MAX_HTML_ENTITY_CODE_POINT }?.toChar()?.toString() ?: match.value
     }
 }
