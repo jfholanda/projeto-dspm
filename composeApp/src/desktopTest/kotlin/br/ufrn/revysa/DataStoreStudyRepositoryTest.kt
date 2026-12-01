@@ -124,7 +124,7 @@ internal class DataStoreStudyRepositoryTest {
     }
 
     private companion object {
-        const val DEMO_MATERIAL_COUNT = 3
+        const val DEMO_MATERIAL_COUNT = 5
         const val FIRST_UPDATE_TIME = 42L
     }
 }

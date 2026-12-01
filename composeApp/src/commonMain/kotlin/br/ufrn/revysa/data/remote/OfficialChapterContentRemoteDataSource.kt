@@ -142,6 +142,7 @@ private fun markdownTables(html: String): String =
         val dataRows = if (hasHeader) rows.drop(1) else rows
         val columnCount = maxOf(headers.size, dataRows.maxOfOrNull { it.size } ?: 0)
         if (columnCount == 0) return@replace "\n\n"
+
         fun formatRow(cells: List<String>) = "| " + (0 until columnCount).joinToString(" | ") { cells.getOrNull(it).orEmpty() } + " |"
         buildString {
             append("\n\n")

@@ -91,7 +91,7 @@ internal class StudyViewModelTest {
         runTest(dispatcher) {
             val viewModel = viewModel()
             assertEquals(listOf("machine-learning"), viewModel.libraryMaterials(StudySnapshot.initial(), "máquina", false).map { it.id })
-            assertEquals(3, viewModel.libraryMaterials(StudySnapshot.initial(), "", true).size)
+            assertEquals(5, viewModel.libraryMaterials(StudySnapshot.initial(), "", true).size)
         }
 
     @Test

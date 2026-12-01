@@ -37,12 +37,13 @@ internal fun Screen(
         LazyColumn(
             modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().testTag("screen"),
             state = rememberLazyListState(),
-            contentPadding = PaddingValues(
-                start = 20.dp,
-                top = 20.dp,
-                end = 20.dp,
-                bottom = if (bottomBar == null) 20.dp else 124.dp,
-            ),
+            contentPadding =
+                PaddingValues(
+                    start = 20.dp,
+                    top = 20.dp,
+                    end = 20.dp,
+                    bottom = if (bottomBar == null) 20.dp else 124.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {
