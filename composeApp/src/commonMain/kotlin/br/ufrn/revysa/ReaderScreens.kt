@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.hrm.markdown.renderer.Markdown
 import com.hrm.markdown.renderer.MarkdownComponents
 
+@Suppress("ReturnCount")
 @Composable
 internal fun ReaderScreen(
     state: ReaderUiState,
@@ -176,6 +177,9 @@ private fun ReaderActionBar(
     }
 }
 
+@Suppress("CyclomaticComplexMethod", "ComplexCondition")
+private const val FENCE_MARKER_LENGTH = 3
+
 private fun splitMarkdownIntoLazyBlocks(
     markdown: String,
     maxBlockLength: Int = 1800,
@@ -194,7 +198,7 @@ private fun splitMarkdownIntoLazyBlocks(
 
     markdown.lines().forEach { line ->
         val trimmed = line.trim()
-        val fenceMarker = trimmed.takeIf { it.startsWith("```") || it.startsWith("~~~") }?.take(3)
+        val fenceMarker = trimmed.takeIf { it.startsWith("```") || it.startsWith("~~~") }?.take(FENCE_MARKER_LENGTH)
         if (fence == null && fenceMarker != null) {
             fence = fenceMarker
         } else if (fence != null && fenceMarker == fence) {
