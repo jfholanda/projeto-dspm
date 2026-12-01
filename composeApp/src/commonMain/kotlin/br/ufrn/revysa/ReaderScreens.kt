@@ -16,7 +16,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.testTag
@@ -26,6 +29,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.hrm.markdown.renderer.Markdown
+import com.hrm.markdown.renderer.MarkdownComponents
 
 @Composable
 internal fun ReaderScreen(
@@ -37,6 +41,7 @@ internal fun ReaderScreen(
     onRetryChapter: () -> Unit = {},
     onNextChapter: () -> Unit = {},
     onQuiz: () -> Unit = {},
+    onHighlightSelection: (String) -> Unit = {},
 ) {
     val chapter = state.chapter
     if (state.loading) {
@@ -64,6 +69,7 @@ internal fun ReaderScreen(
         return
     }
     val contentBlocks = remember(chapter.text) { splitMarkdownIntoLazyBlocks(chapter.text) }
+    var selectionSaved by remember(chapter.text) { mutableStateOf(false) }
     Screen(
         chapter.title,
         bottomBar = {
@@ -88,6 +94,32 @@ internal fun ReaderScreen(
                     markdown = block,
                     modifier = Modifier.fillMaxWidth(),
                     enableScroll = false,
+                    components =
+                        MarkdownComponents(
+                            selectionToolbar = { selection, actions ->
+                                if (selection.text.isNotBlank()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        TextButton(
+                                            onClick = {
+                                                onHighlightSelection(selection.text.trim())
+                                                selectionSaved = true
+                                                actions.dismiss()
+                                            },
+                                        ) { Text("Destacar") }
+                                        TextButton(onClick = actions::copySelection) { Text("Copiar") }
+                                    }
+                                }
+                            },
+                        ),
+                )
+            }
+        }
+        if (selectionSaved) {
+            item {
+                Text(
+                    "Trecho salvo em Notas.",
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -125,7 +157,7 @@ private fun ReaderActionBar(
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton(onClick = onHighlight, modifier = Modifier.weight(1f).testTag("highlight")) {
-                Text(if (highlighted) "Destacado" else "Destacar")
+                Text(if (highlighted) "Marcado" else "Marcar seção")
             }
             TextButton(onClick = onNotes, modifier = Modifier.weight(1f).testTag("open-notes")) { Text("Notas") }
             TextButton(onClick = onCreateCard, modifier = Modifier.weight(1f).testTag("create-card")) { Text("Flashcard") }

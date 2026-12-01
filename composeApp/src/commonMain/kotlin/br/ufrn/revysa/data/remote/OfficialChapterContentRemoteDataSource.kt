@@ -65,7 +65,7 @@ private fun htmlToReadableText(html: String): String {
             ?: html
 
     val extracted =
-        mainContent
+        markdownTables(mainContent)
             .replace(
                 Regex("<math\\b([^>]*)>(.*?)</math>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)),
             ) { math ->
@@ -101,8 +101,6 @@ private fun htmlToReadableText(html: String): String {
         )
         .replace(Regex("<img\\b[^>]*alt=[\"']([^\"']*)[\"'][^>]*>", RegexOption.IGNORE_CASE), " [Imagem: $1] ")
         .replace(Regex("<img\\b[^>]*>", RegexOption.IGNORE_CASE), " ")
-        .replace(Regex("<(td|th)\\b[^>]*>", RegexOption.IGNORE_CASE), " ")
-        .replace(Regex("</(td|th)>", RegexOption.IGNORE_CASE), " | ")
         .replace(
             Regex(
                 "<br\\s*/?>|</(p|div|section|article|h[1-6]|li|ul|ol|blockquote|pre|tr|table|figure|figcaption)>",
@@ -118,6 +116,45 @@ private fun htmlToReadableText(html: String): String {
         .replace(Regex("\\n{3,}"), "\n\n")
         .let(::normalizeMathDelimiters)
 }
+
+private fun markdownTables(html: String): String =
+    Regex("<table\\b[^>]*>.*?</table>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)).replace(html) { tableMatch ->
+        val rows =
+            Regex("<tr\\b[^>]*>(.*?)</tr>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                .findAll(tableMatch.value)
+                .map { rowMatch ->
+                    Regex("<(th|td)\\b[^>]*>(.*?)</\\1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                        .findAll(rowMatch.groupValues[1])
+                        .map { cellMatch ->
+                            cellMatch.groupValues[2]
+                                .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), " ")
+                                .replace(Regex("<[^>]+>"), "")
+                                .decodeHtmlEntities()
+                                .replace("|", "\\|")
+                                .replace(Regex("\\s+"), " ")
+                                .trim()
+                        }.toList()
+                }.filter { it.isNotEmpty() }.toList()
+        if (rows.isEmpty()) return@replace "\n\n"
+
+        val hasHeader = Regex("<th\\b", RegexOption.IGNORE_CASE).containsMatchIn(tableMatch.value)
+        val headers = if (hasHeader) rows.first() else rows.first().indices.map { "Coluna ${it + 1}" }
+        val dataRows = if (hasHeader) rows.drop(1) else rows
+        val columnCount = maxOf(headers.size, dataRows.maxOfOrNull { it.size } ?: 0)
+        if (columnCount == 0) return@replace "\n\n"
+        fun formatRow(cells: List<String>) = "| " + (0 until columnCount).joinToString(" | ") { cells.getOrNull(it).orEmpty() } + " |"
+        buildString {
+            append("\n\n")
+            append(formatRow(headers))
+            append('\n')
+            append(formatRow(List(columnCount) { "---" }))
+            dataRows.forEach { row ->
+                append('\n')
+                append(formatRow(row))
+            }
+            append("\n\n")
+        }
+    }
 
 private fun String.decodeHtmlEntities(): String {
     var decoded = this

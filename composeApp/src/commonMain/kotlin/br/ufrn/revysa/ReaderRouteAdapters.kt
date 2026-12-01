@@ -48,6 +48,9 @@ internal fun ReaderRoute(
             onRetryChapter = { viewModel.loadReaderChapter(route.id, route.chapter) },
             onNextChapter = { navigate(Reader(route.id, route.chapter + 1)) },
             onQuiz = { navigate(Quiz(route.id)) },
+            onHighlightSelection = { selectedText ->
+                if (selectedText.isNotBlank()) viewModel.saveNote(route.id, route.chapter, "Destaque: $selectedText")
+            },
         )
     }
 }
