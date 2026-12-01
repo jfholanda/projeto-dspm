@@ -18,15 +18,24 @@ val generateSupabaseConfig =
         inputs.property("supabasePublicKey", supabasePublicKey)
         outputs.dir(generatedSupabaseConfig)
         doLast {
-            fun String.asKotlinString(): String =
-                "\"" + replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+            fun String.asKotlinAssignment(): String {
+                val chunks =
+                    chunked(72).map { chunk ->
+                        "\"" + chunk.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+                    }
+                return if (chunks.size == 1) {
+                    " = ${chunks.single()}"
+                } else {
+                    " =\n                        " + chunks.joinToString(" +\n                            ")
+                }
+            }
             val source =
                 """
                 package br.ufrn.revysa.data.remote
 
                 internal object GeneratedSupabaseConfig {
-                    const val PROJECT_URL = ${supabaseProjectUrl.asKotlinString()}
-                    const val PUBLIC_KEY = ${supabasePublicKey.asKotlinString()}
+                    const val PROJECT_URL${supabaseProjectUrl.asKotlinAssignment()}
+                    const val PUBLIC_KEY${supabasePublicKey.asKotlinAssignment()}
                 }
                 """.trimIndent()
             val destination = generatedSupabaseConfig.get().file("br/ufrn/revysa/data/remote/GeneratedSupabaseConfig.kt").asFile

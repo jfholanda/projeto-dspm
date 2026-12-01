@@ -1,6 +1,7 @@
 package br.ufrn.revysa.domain.usecase
 
 import br.ufrn.revysa.domain.model.CatalogState
+import br.ufrn.revysa.domain.model.Chapter
 import br.ufrn.revysa.domain.model.ChapterReference
 import br.ufrn.revysa.domain.model.HomePrimaryAction
 import br.ufrn.revysa.domain.model.ReviewRating
@@ -49,6 +50,11 @@ internal class StudyUseCases(
     }
 
     fun material(id: String): StudyMaterial? = repository.findMaterial(id)
+
+    suspend fun loadChapter(
+        materialId: String,
+        chapter: Int,
+    ): Chapter? = repository.loadChapter(materialId, chapter)
 
     suspend fun addMaterial(id: String) = repository.addMaterial(id)
 

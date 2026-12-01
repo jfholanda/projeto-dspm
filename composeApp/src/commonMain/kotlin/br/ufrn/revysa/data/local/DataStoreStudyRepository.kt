@@ -5,11 +5,13 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import br.ufrn.revysa.data.remote.ChapterContentRemoteDataSource
 import br.ufrn.revysa.data.remote.InvalidCatalogResponseException
 import br.ufrn.revysa.data.remote.NoConnectionException
 import br.ufrn.revysa.data.remote.StudyMaterialRemoteDataSource
 import br.ufrn.revysa.domain.model.CatalogError
 import br.ufrn.revysa.domain.model.CatalogState
+import br.ufrn.revysa.domain.model.Chapter
 import br.ufrn.revysa.domain.model.ChapterReference
 import br.ufrn.revysa.domain.model.StudyCard
 import br.ufrn.revysa.domain.model.StudyMaterial
@@ -35,6 +37,10 @@ internal class DataStoreStudyRepository(
     private val remote: StudyMaterialRemoteDataSource,
     initialSnapshot: StudySnapshot = StudySnapshot.initial(),
     private val nowMillis: () -> Long,
+    private val chapterContentRemote: ChapterContentRemoteDataSource =
+        ChapterContentRemoteDataSource {
+            error("Fonte de capítulos não configurada.")
+        },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : StudyRepository {
     private val codec = StudyStorageCodec()
@@ -44,6 +50,7 @@ internal class DataStoreStudyRepository(
     private val ready = CompletableDeferred<Unit>()
     private val refreshMutex = Mutex()
     private val mutationMutex = Mutex()
+    private val chapterLoadMutex = Mutex()
     private var hasCachedCatalog = false
 
     init {
@@ -110,6 +117,52 @@ internal class DataStoreStudyRepository(
     override fun currentStudy(): StudySnapshot = mutableSnapshot.value
 
     override fun findMaterial(id: String): StudyMaterial? = mutableMaterials.value.firstOrNull { it.id == id }
+
+    override suspend fun loadChapter(
+        materialId: String,
+        chapter: Int,
+    ): Chapter? =
+        chapterLoadMutex.withLock {
+            val chapterIndex = chapter
+            val chapterData = findMaterial(materialId)?.chapters?.getOrNull(chapterIndex) ?: return@withLock null
+            if (!chapterData.loadsFromSource ||
+                (chapterData.text.isNotBlank() && chapterData.text != CHAPTER_PLACEHOLDER)
+            ) {
+                return@withLock chapterData
+            }
+
+            val cacheKey = chapterContentKey(materialId, chapterIndex)
+            val cachedText = dataStore.data.first()[cacheKey]
+            val content = cachedText ?: chapterContentRemote.fetch(chapterData)
+            require(content.isNotBlank()) { "A fonte não retornou conteúdo para este capítulo." }
+            if (cachedText == null) {
+                try {
+                    dataStore.edit { it[cacheKey] = content }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // The chapter remains readable during this session if local storage is unavailable.
+                }
+            }
+            val loadedChapter = chapterData.copy(text = content)
+            mutableMaterials.value =
+                mutableMaterials.value.map { material ->
+                    if (material.id != materialId) {
+                        material
+                    } else {
+                        material.copy(
+                            chapters =
+                                material.chapters.mapIndexed {
+                                        index,
+                                        item,
+                                    ->
+                                    if (index == chapterIndex) loadedChapter else item
+                                },
+                        )
+                    }
+                }
+            loadedChapter
+        }
 
     override fun allMaterials(): List<StudyMaterial> = mutableMaterials.value
 
@@ -194,5 +247,11 @@ internal class DataStoreStudyRepository(
         val SNAPSHOT_KEY = stringPreferencesKey("study_snapshot")
         val CATALOG_KEY = stringPreferencesKey("study_catalog")
         val LAST_UPDATED_KEY = longPreferencesKey("study_catalog_updated_at")
+        const val CHAPTER_PLACEHOLDER = "Conteúdo carregado da fonte oficial quando o capítulo é aberto."
+
+        fun chapterContentKey(
+            materialId: String,
+            chapterIndex: Int,
+        ) = stringPreferencesKey("chapter_content_${materialId}_$chapterIndex")
     }
 }

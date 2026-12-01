@@ -10,7 +10,15 @@ internal data class HomeUiState(
 
 internal data class MaterialUiState(val material: StudyMaterial?, val progress: Float = 0f, val saved: Boolean = false)
 
-internal data class ReaderUiState(val materialTitle: String, val chapter: Chapter?, val highlighted: Boolean, val read: Boolean)
+internal data class ReaderUiState(
+    val materialTitle: String,
+    val chapter: Chapter?,
+    val highlighted: Boolean,
+    val read: Boolean,
+    val loading: Boolean = false,
+    val loadError: String? = null,
+    val attribution: String? = null,
+)
 
 internal data class NotesUiState(
     val chapterTitle: String?,

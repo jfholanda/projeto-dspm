@@ -1,6 +1,7 @@
 package br.ufrn.revysa.data.remote
 
 import br.ufrn.revysa.domain.model.Chapter
+import br.ufrn.revysa.domain.model.ChapterSourceFormat
 import br.ufrn.revysa.domain.model.StudyMaterial
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -73,7 +74,7 @@ internal data class StudyMaterialDto(
             title = title,
             subject = subject,
             description = description,
-            chapters = chapters.map { Chapter(it.title, it.text, it.keyIdea) },
+            chapters = chapters.map { it.toDomain() },
             question = question,
             answers = answers,
             correctAnswerIndex = correctAnswerIndex,
@@ -87,7 +88,7 @@ internal data class StudyMaterialDto(
                 title = material.title,
                 subject = material.subject,
                 description = material.description,
-                chapters = material.chapters.map { ChapterDto(it.title, it.text, it.keyIdea) },
+                chapters = material.chapters.map { ChapterDto.fromDomain(it) },
                 question = material.question,
                 answers = material.answers,
                 correctAnswerIndex = material.correctAnswerIndex,
@@ -96,7 +97,35 @@ internal data class StudyMaterialDto(
 }
 
 @Serializable
-internal data class ChapterDto(val title: String, val text: String, val keyIdea: String)
+internal data class ChapterDto(
+    val title: String,
+    val text: String,
+    val keyIdea: String,
+    val sourceUrls: List<String> = emptyList(),
+    val sourceFormat: String = "NONE",
+) {
+    fun toDomain() =
+        Chapter(
+            title = title,
+            text = text,
+            keyIdea = keyIdea,
+            sourceUrls = sourceUrls,
+            sourceFormat =
+                runCatching { ChapterSourceFormat.valueOf(sourceFormat.uppercase()) }
+                    .getOrDefault(ChapterSourceFormat.NONE),
+        )
+
+    companion object {
+        fun fromDomain(chapter: Chapter) =
+            ChapterDto(
+                chapter.title,
+                chapter.text,
+                chapter.keyIdea,
+                chapter.sourceUrls,
+                chapter.sourceFormat.name,
+            )
+    }
+}
 
 internal class NoConnectionException(cause: Throwable? = null) : Exception("Sem conexão com a internet.", cause)
 

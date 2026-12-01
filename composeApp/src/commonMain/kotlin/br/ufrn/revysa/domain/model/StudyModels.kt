@@ -1,6 +1,16 @@
 package br.ufrn.revysa.domain.model
 
-internal data class Chapter(val title: String, val text: String, val keyIdea: String)
+internal enum class ChapterSourceFormat { NONE, MARKDOWN, HTML }
+
+internal data class Chapter(
+    val title: String,
+    val text: String,
+    val keyIdea: String,
+    val sourceUrls: List<String> = emptyList(),
+    val sourceFormat: ChapterSourceFormat = ChapterSourceFormat.NONE,
+) {
+    val loadsFromSource: Boolean get() = sourceUrls.isNotEmpty()
+}
 
 internal data class StudyMaterial(
     val id: String,

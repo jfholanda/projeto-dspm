@@ -72,4 +72,4 @@ internal val demoCatalog =
             "Qual característica é oferecida pelo TCP?",
             listOf("Fluxo confiável e ordenado", "Entrega sem ordem garantida", "Ausência de portas"),
         ),
-    )
+    ) + openBookDemoMaterials

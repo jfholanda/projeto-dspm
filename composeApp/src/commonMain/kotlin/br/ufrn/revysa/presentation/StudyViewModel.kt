@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import br.ufrn.revysa.domain.model.CatalogError
 import br.ufrn.revysa.domain.model.CatalogState
+import br.ufrn.revysa.domain.model.Chapter
 import br.ufrn.revysa.domain.model.ReviewRating
 import br.ufrn.revysa.domain.model.StudyHomeSummary
 import br.ufrn.revysa.domain.model.StudySnapshot
@@ -44,6 +45,14 @@ internal data class QuizSessionState(
 
 internal data class NoteDraftState(val text: String = "", val error: String? = null)
 
+internal data class ReaderChapterLoadState(
+    val materialId: String = "",
+    val chapterIndex: Int = -1,
+    val chapter: Chapter? = null,
+    val loading: Boolean = false,
+    val error: String? = null,
+)
+
 internal data class CardDraftState(
     val question: String = "",
     val answer: String = "",
@@ -63,15 +72,18 @@ internal data class CardDraftState(
 @Suppress("TooManyFunctions")
 internal class StudyViewModel(private val useCases: StudyUseCases) : ViewModel() {
     private val retryRequests = MutableStateFlow(0)
+    private var readerRequestId = 0
     private val mutableReviewSession = MutableStateFlow(ReviewSessionState(useCases.reviewDueCards()))
     private val mutableQuizSession = MutableStateFlow(QuizSessionState())
     private val mutableNoteDraft = MutableStateFlow(NoteDraftState())
     private val mutableCardDraft = MutableStateFlow(CardDraftState())
+    private val mutableReaderChapter = MutableStateFlow(ReaderChapterLoadState())
 
     val reviewSession = mutableReviewSession.asStateFlow()
     val quizSession = mutableQuizSession.asStateFlow()
     val noteDraft = mutableNoteDraft.asStateFlow()
     val cardDraft = mutableCardDraft.asStateFlow()
+    val readerChapter = mutableReaderChapter.asStateFlow()
 
     val state =
         retryRequests
@@ -112,6 +124,38 @@ internal class StudyViewModel(private val useCases: StudyUseCases) : ViewModel()
     ) = useCases.progress(snapshot, material)
 
     fun material(id: String) = useCases.material(id)
+
+    fun loadReaderChapter(
+        materialId: String,
+        chapterIndex: Int,
+    ) {
+        val current = mutableReaderChapter.value
+        if (current.materialId == materialId && current.chapterIndex == chapterIndex && current.loading) return
+        val requestId = ++readerRequestId
+        mutableReaderChapter.value = ReaderChapterLoadState(materialId, chapterIndex, loading = true)
+        viewModelScope.launch {
+            try {
+                val chapter = useCases.loadChapter(materialId, chapterIndex)
+                if (requestId != readerRequestId) return@launch
+                mutableReaderChapter.value =
+                    if (chapter == null) {
+                        ReaderChapterLoadState(materialId, chapterIndex, error = "Este capítulo não está disponível.")
+                    } else {
+                        ReaderChapterLoadState(materialId, chapterIndex, chapter = chapter)
+                    }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (requestId != readerRequestId) return@launch
+                mutableReaderChapter.value =
+                    ReaderChapterLoadState(
+                        materialId,
+                        chapterIndex,
+                        error = "Não foi possível carregar o capítulo da fonte oficial. Verifique a conexão e tente novamente.",
+                    )
+            }
+        }
+    }
 
     fun addMaterial(id: String) {
         viewModelScope.launch { useCases.addMaterial(id) }

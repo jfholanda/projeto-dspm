@@ -1,6 +1,7 @@
 package br.ufrn.revysa.domain.repository
 
 import br.ufrn.revysa.domain.model.CatalogState
+import br.ufrn.revysa.domain.model.Chapter
 import br.ufrn.revysa.domain.model.ChapterReference
 import br.ufrn.revysa.domain.model.StudyCard
 import br.ufrn.revysa.domain.model.StudyMaterial
@@ -19,6 +20,11 @@ internal interface StudyRepository {
     fun currentStudy(): StudySnapshot
 
     fun findMaterial(id: String): StudyMaterial?
+
+    suspend fun loadChapter(
+        materialId: String,
+        chapter: Int,
+    ): Chapter? = findMaterial(materialId)?.chapters?.getOrNull(chapter)
 
     fun allMaterials(): List<StudyMaterial>
 

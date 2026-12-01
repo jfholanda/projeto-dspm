@@ -1,6 +1,7 @@
 package br.ufrn.revysa
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import br.ufrn.revysa.domain.model.ChapterReference
 import br.ufrn.revysa.presentation.StudyViewModel
@@ -14,20 +15,33 @@ internal fun ReaderRoute(
 ) {
     val viewModel = koinViewModel<StudyViewModel>()
     val state by viewModel.state.collectAsPlatformState()
+    val chapterLoad by viewModel.readerChapter.collectAsPlatformState()
     StudyStateContent(state, viewModel::retry) { snapshot ->
+        LaunchedEffect(route.id, route.chapter) { viewModel.loadReaderChapter(route.id, route.chapter) }
         val material = viewModel.material(route.id)
         val reference = ChapterReference(route.id, route.chapter)
+        val chapterLoadMatches = chapterLoad.materialId == route.id && chapterLoad.chapterIndex == route.chapter
         ReaderScreen(
             ReaderUiState(
                 material?.title.orEmpty(),
-                material?.chapters?.getOrNull(route.chapter),
+                if (chapterLoadMatches) {
+                    chapterLoad.chapter ?: material?.chapters?.getOrNull(route.chapter)
+                } else {
+                    material?.chapters?.getOrNull(
+                        route.chapter,
+                    )
+                },
                 reference in snapshot.highlights,
                 reference in snapshot.readChapters,
+                loading = !chapterLoadMatches || chapterLoad.loading,
+                loadError = if (chapterLoadMatches) chapterLoad.error else null,
+                attribution = material?.description,
             ),
             onHighlight = { viewModel.toggleHighlight(route.id, route.chapter) },
             onNotes = { navigate(Notes(route.id, route.chapter)) },
             onCreateCard = { navigate(CreateCard(route.id, route.chapter)) },
             onRead = { viewModel.markChapterRead(route.id, route.chapter) },
+            onRetryChapter = { viewModel.loadReaderChapter(route.id, route.chapter) },
         )
     }
 }
@@ -43,7 +57,7 @@ internal fun NotesRoute(route: Notes) {
         NotesScreen(
             NotesUiState(
                 chapter?.title,
-                if (reference in snapshot.highlights) chapter?.keyIdea else null,
+                if (reference in snapshot.highlights) chapter?.keyIdea?.takeIf { it.isNotBlank() } ?: chapter?.title else null,
                 draft.text,
                 draft.error,
                 snapshot.notes.filter { it.materialId == route.id && it.chapter == route.chapter }.map { it.text },

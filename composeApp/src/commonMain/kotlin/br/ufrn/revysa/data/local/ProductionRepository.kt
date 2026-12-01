@@ -1,6 +1,7 @@
 package br.ufrn.revysa.data.local
 
 import br.ufrn.revysa.data.remote.GeneratedSupabaseConfig
+import br.ufrn.revysa.data.remote.OfficialChapterContentRemoteDataSource
 import br.ufrn.revysa.data.remote.SupabaseStudyMaterialRemoteDataSource
 import br.ufrn.revysa.data.remote.createPlatformHttpClient
 import br.ufrn.revysa.domain.model.StudySnapshot
@@ -20,5 +21,6 @@ internal fun createProductionStudyRepository(): StudyRepository {
         remote = remote,
         initialSnapshot = StudySnapshot.initial(),
         nowMillis = { platformEpochMillis() },
+        chapterContentRemote = OfficialChapterContentRemoteDataSource(httpClient),
     )
 }

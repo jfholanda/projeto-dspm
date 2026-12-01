@@ -27,25 +27,51 @@ internal fun ReaderScreen(
     onNotes: () -> Unit,
     onCreateCard: () -> Unit,
     onRead: () -> Unit,
+    onRetryChapter: () -> Unit = {},
 ) {
     val chapter = state.chapter
+    if (state.loading) {
+        Screen(chapter?.title ?: "Carregando capítulo") {
+            item { Text("Buscando o conteúdo na fonte oficial…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+        }
+        return
+    }
+    if (state.loadError != null) {
+        Screen(chapter?.title ?: "Capítulo indisponível") {
+            item { EmptyMessage(state.loadError) }
+            item { Action("Tentar novamente", "retry-chapter", onClick = onRetryChapter) }
+        }
+        return
+    }
     if (chapter == null) {
         Screen("Capítulo indisponível") { item { EmptyMessage("Volte à biblioteca e escolha um capítulo disponível.") } }
         return
     }
     Screen(chapter.title) {
         item { Text(state.materialTitle, style = MaterialTheme.typography.labelLarge) }
+        state.attribution?.takeIf { chapter.loadsFromSource }?.let { item { Text(it, style = MaterialTheme.typography.bodySmall) } }
         item { Text(chapter.text, style = MaterialTheme.typography.bodyLarge) }
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Ideia-chave", style = MaterialTheme.typography.titleMedium)
-                    Text(chapter.keyIdea, color = MaterialTheme.colorScheme.onPrimaryContainer)
+        if (chapter.keyIdea.isNotBlank()) {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Ideia-chave", style = MaterialTheme.typography.titleMedium)
+                        Text(chapter.keyIdea, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    }
                 }
             }
         }
         item {
-            Action(if (state.highlighted) "Remover destaque" else "Destacar ideia-chave", "highlight") {
+            Action(
+                if (state.highlighted) {
+                    "Remover destaque"
+                } else if (chapter.keyIdea.isBlank()) {
+                    "Destacar capítulo"
+                } else {
+                    "Destacar ideia-chave"
+                },
+                "highlight",
+            ) {
                 onHighlight()
             }
         }
