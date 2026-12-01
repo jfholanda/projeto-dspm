@@ -97,7 +97,7 @@ Materiais demonstrativos: `machine-learning`, `design-software`, `redes`, `dive-
 
 [Guia do emulador Windows e previews](docs/emulador-windows-sprint-1.md). O Pixel 7/API 36 já está preparado, com TalkBack instalado. Isso não significa que a passagem humana com leitor de tela foi concluída.
 
-**Vídeo de cinco minutos:** link pendente de publicação. A gravação deve mostrar o catálogo online, os estados de carregamento/sucesso/erro/vazio, o cache em modo avião, a arquitetura e os testes com CI verde. Seguir o [roteiro da Sprint 2](docs/roteiro-sprint-2.md) e inserir aqui o link não listado do YouTube após a publicação.
+**Vídeo de cinco minutos:** link pendente de publicação. A gravação deve mostrar o catálogo online, os estados de carregamento/sucesso/erro/vazio, o cache em modo avião, a arquitetura e os testes com CI verde. Inserir aqui o link não listado do YouTube após a publicação.
 
 A implementação inclui rótulos, papéis, estados selecionados, áreas mínimas de 48 dp e testes de contraste. A passagem com leitor de tela e escala de fontes está em [acessibilidade-sprint-1.md](docs/acessibilidade-sprint-1.md), com os itens ainda não verificados explicitamente indicados.
 
