@@ -44,46 +44,82 @@ internal fun ReaderScreen(
     onHighlightSelection: (String) -> Unit = {},
 ) {
     val chapter = state.chapter
-    if (state.loading) {
-        Screen(chapter?.title ?: "Carregando capítulo") {
-            item {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(24.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator()
+    when {
+        state.loading ->
+            Screen(chapter?.title ?: "Carregando capítulo") {
+                item {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator()
+                    }
                 }
             }
-        }
-        return
+        state.loadError != null ->
+            Screen(chapter?.title ?: "Capítulo indisponível") {
+                item { EmptyMessage(state.loadError) }
+                item { Action("Tentar novamente", "retry-chapter", onClick = onRetryChapter) }
+            }
+        chapter == null ->
+            Screen("Capítulo indisponível") {
+                item { EmptyMessage("Volte à biblioteca e escolha um capítulo disponível.") }
+            }
+        else ->
+            ReaderChapterContent(
+                state = state,
+                chapter = chapter,
+                onHighlight = onHighlight,
+                onNotes = onNotes,
+                onCreateCard = onCreateCard,
+                onRead = onRead,
+                onNextChapter = onNextChapter,
+                onQuiz = onQuiz,
+                onHighlightSelection = onHighlightSelection,
+            )
     }
-    if (state.loadError != null) {
-        Screen(chapter?.title ?: "Capítulo indisponível") {
-            item { EmptyMessage(state.loadError) }
-            item { Action("Tentar novamente", "retry-chapter", onClick = onRetryChapter) }
-        }
-        return
-    }
-    if (chapter == null) {
-        Screen("Capítulo indisponível") { item { EmptyMessage("Volte à biblioteca e escolha um capítulo disponível.") } }
-        return
-    }
+}
+
+@Composable
+private fun ReaderChapterContent(
+    state: ReaderUiState,
+    chapter: Chapter,
+    onHighlight: () -> Unit,
+    onNotes: () -> Unit,
+    onCreateCard: () -> Unit,
+    onRead: () -> Unit,
+    onNextChapter: () -> Unit,
+    onQuiz: () -> Unit,
+    onHighlightSelection: (String) -> Unit,
+) {
     val contentBlocks = remember(chapter.text) { splitMarkdownIntoLazyBlocks(chapter.text) }
     var selectionSaved by remember(chapter.text) { mutableStateOf(false) }
     Screen(
         chapter.title,
         bottomBar = {
-            ReaderActionBar(
-                highlighted = state.highlighted,
-                read = state.read,
-                hasNext = state.nextChapterTitle != null,
-                onHighlight = onHighlight,
-                onNotes = onNotes,
-                onCreateCard = onCreateCard,
-                onQuiz = onQuiz,
-                onRead = onRead,
-                onNext = onNextChapter,
-            )
+            Column {
+                if (selectionSaved) {
+                    Text(
+                        "Trecho salvo em Notas.",
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier =
+                            Modifier
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                ReaderActionBar(
+                    highlighted = state.highlighted,
+                    read = state.read,
+                    hasNext = state.nextChapterTitle != null,
+                    onHighlight = onHighlight,
+                    onNotes = onNotes,
+                    onCreateCard = onCreateCard,
+                    onQuiz = onQuiz,
+                    onRead = onRead,
+                    onNext = onNextChapter,
+                )
+            }
         },
     ) {
         item { Text(state.materialTitle, style = MaterialTheme.typography.labelLarge) }
@@ -111,15 +147,6 @@ internal fun ReaderScreen(
                                 }
                             },
                         ),
-                )
-            }
-        }
-        if (selectionSaved) {
-            item {
-                Text(
-                    "Trecho salvo em Notas.",
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 )
             }
         }
@@ -176,52 +203,80 @@ private fun ReaderActionBar(
     }
 }
 
-private fun splitMarkdownIntoLazyBlocks(
-    markdown: String,
-    maxBlockLength: Int = 1800,
-): List<String> {
-    val paragraphs = mutableListOf<String>()
-    val currentParagraph = StringBuilder()
+private const val FENCE_MARKER_LENGTH = 3
+private val DISPLAY_DOLLAR_REGEX = Regex("\\$\\$")
+
+private class MarkdownBlockState {
     var fence: String? = null
     var inDisplayMath = false
     var inMathEnvironment = false
 
-    fun flushParagraph() {
-        val paragraph = currentParagraph.toString().trim()
-        if (paragraph.isNotEmpty()) paragraphs += paragraph
-        currentParagraph.clear()
+    val isInsideProtectedBlock: Boolean
+        get() = fence != null || inDisplayMath || inMathEnvironment
+
+    fun update(trimmed: String) {
+        updateFence(trimmed)
+        if (fence == null) updateMathState(trimmed)
     }
+
+    private fun updateFence(trimmed: String) {
+        val marker = trimmed.takeIf { it.startsWith("```") || it.startsWith("~~~") }?.take(FENCE_MARKER_LENGTH)
+        fence =
+            when {
+                fence == null && marker != null -> marker
+                fence != null && marker == fence -> null
+                else -> fence
+            }
+    }
+
+    private fun updateMathState(trimmed: String) {
+        if (trimmed == "\\[") inDisplayMath = true
+        if (trimmed == "\\]") inDisplayMath = false
+        if (trimmed.startsWith("\\begin{") && !trimmed.contains("\\end{")) inMathEnvironment = true
+        if (trimmed.startsWith("\\end{")) inMathEnvironment = false
+        if (DISPLAY_DOLLAR_REGEX.findAll(trimmed).count() == 1) inDisplayMath = !inDisplayMath
+    }
+}
+
+private fun splitMarkdownIntoLazyBlocks(
+    markdown: String,
+    maxBlockLength: Int = 1800,
+): List<String> {
+    val paragraphs = splitMarkdownParagraphs(markdown)
+    return groupParagraphsIntoBlocks(paragraphs, maxBlockLength).ifEmpty { listOf(markdown) }
+}
+
+private fun splitMarkdownParagraphs(markdown: String): List<String> {
+    val paragraphs = mutableListOf<String>()
+    val currentParagraph = StringBuilder()
+    val state = MarkdownBlockState()
 
     markdown.lines().forEach { line ->
         val trimmed = line.trim()
-        val fenceMarker = trimmed.takeIf { it.startsWith("```") || it.startsWith("~~~") }?.take(3)
-        if (fence == null && fenceMarker != null) {
-            fence = fenceMarker
-        } else if (fence != null && fenceMarker == fence) {
-            fence = null
-        }
-        if (fence == null) {
-            val displayDelimiters = Regex("\\$\\$").findAll(trimmed).count()
-            if (trimmed == "\\[") inDisplayMath = true
-            if (trimmed == "\\]") inDisplayMath = false
-            if (trimmed.startsWith("\\begin{") && !trimmed.contains("\\end{")) inMathEnvironment = true
-            if (trimmed.startsWith("\\end{")) inMathEnvironment = false
-            if (displayDelimiters == 1) inDisplayMath = !inDisplayMath
-        }
-
-        if (trimmed.isEmpty() && fence == null && !inDisplayMath && !inMathEnvironment) {
-            flushParagraph()
+        state.update(trimmed)
+        if (trimmed.isEmpty() && !state.isInsideProtectedBlock) {
+            val paragraph = currentParagraph.toString().trim()
+            if (paragraph.isNotEmpty()) paragraphs += paragraph
+            currentParagraph.clear()
         } else {
             if (currentParagraph.isNotEmpty()) currentParagraph.append('\n')
             currentParagraph.append(line)
         }
     }
-    flushParagraph()
+    val trailing = currentParagraph.toString().trim()
+    if (trailing.isNotEmpty()) paragraphs += trailing
+    return paragraphs
+}
 
+private fun groupParagraphsIntoBlocks(
+    paragraphs: List<String>,
+    maxBlockLength: Int,
+): List<String> {
     val blocks = mutableListOf<String>()
     val currentBlock = StringBuilder()
     paragraphs.forEach { paragraph ->
-        if (currentBlock.isNotEmpty() && currentBlock.length + paragraph.length + 2 > maxBlockLength) {
+        val exceedsLimit = currentBlock.length + paragraph.length + 2 > maxBlockLength
+        if (currentBlock.isNotEmpty() && exceedsLimit) {
             blocks += currentBlock.toString()
             currentBlock.clear()
         }
@@ -229,7 +284,7 @@ private fun splitMarkdownIntoLazyBlocks(
         currentBlock.append(paragraph)
     }
     if (currentBlock.isNotEmpty()) blocks += currentBlock.toString()
-    return blocks.ifEmpty { listOf(markdown) }
+    return blocks
 }
 
 @Composable
